@@ -2772,10 +2772,11 @@ function fit() {
   if (wasWide !== isDesktopWide) fitText();
 }
 
+let storyExporting = false;
 function tick(now) {
   const dt = Math.min(100, now - last); last = now;
   const quizBlocking = cards[cur] && cards[cur].classList.contains('quiz-locked');
-  if (!paused && !held && !quizBlocking && !document.hidden && cards.length) {
+  if (!paused && !held && !quizBlocking && !document.hidden && !storyExporting && cards.length) {
     elapsed += dt;
     if (elapsed >= DUR) {
       if (cur < cards.length - 1) go(cur + 1);
@@ -2783,13 +2784,15 @@ function tick(now) {
     }
   }
   fills.forEach((f, k) => { f.style.transform = 'scaleX(' + (k < cur ? 1 : k > cur ? 0 : Math.min(1, elapsed / DUR)) + ')'; });
-  drawBgSilk(now);
-  drawGl(now);
+  if (!storyExporting) {
+    drawBgSilk(now);
+    drawGl(now);
+  }
   requestAnimationFrame(tick);
 }
 
-// Draw a single active card's borders, vector SVGs, and typography onto a 1080x1920 2D canvas context
-function paintDomElementsOnto(x, o, s, card) {
+// Draw borders, vector SVGs, and typography onto a 2D canvas context with optional node filter
+function paintDomElementsOnto(x, o, s, card, filterFn = null) {
   const X = r => (r.left - o.left) / s, Yy = r => (r.top - o.top) / s;
   const applyCanvasFont = (cs) => {
     x.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
@@ -2799,6 +2802,7 @@ function paintDomElementsOnto(x, o, s, card) {
     if (!root) continue;
     for (const e of root.querySelectorAll('*')) {
       if (e.closest('svg,.quiz-wrap,.theme-bar') || getComputedStyle(e).display === 'none') continue;
+      if (filterFn && !filterFn(e, root, 'border')) continue;
       const cs = getComputedStyle(e), r = e.getBoundingClientRect();
       for (const [side, y] of [['Top', Yy(r)], ['Bottom', (r.bottom - o.top) / s - 1]]) {
         const bw = parseFloat(cs['border' + side + 'Width']);
@@ -2807,6 +2811,7 @@ function paintDomElementsOnto(x, o, s, card) {
     }
     for (const svg of root.querySelectorAll('svg')) {
       if (svg.closest('.quiz-wrap,.theme-bar') || getComputedStyle(svg).display === 'none') continue;
+      if (filterFn && !filterFn(svg, root, 'svg')) continue;
       const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = r.width / s / vb.width;
       x.save(); x.translate(X(r), Yy(r)); x.scale(k, k); x.translate(-vb.x, -vb.y);
       for (const e of svg.querySelectorAll('rect,line,circle,path,text')) {
@@ -2840,6 +2845,7 @@ function paintDomElementsOnto(x, o, s, card) {
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n; (n = tw.nextNode());) {
       const p = n.parentElement; if (p.closest('svg,.sr,.quiz-wrap,.theme-bar') || getComputedStyle(p).display === 'none' || p.closest('.dial-wide')) continue;
+      if (filterFn && !filterFn(p, root, 'text')) continue;
       const cs = getComputedStyle(p); applyCanvasFont(cs); x.fillStyle = cs.color;
       const asc = x.measureText('H').fontBoundingBoxAscent, t = n.data;
       for (let i = 0; i < t.length; i++) {
@@ -2901,8 +2907,8 @@ async function renderCardPngCanvas() {
   }
 }
 
-// Pre-bake transparent DOM/SVG text overlays across every slide for silky 30fps video compositing
-async function captureAllCardOverlays(targetW = 1080, targetH = 1920) {
+// Capture tightly cropped stagger-animated layers, rotating emblem, and live counters per slide
+async function captureAnimatedSlideSpecs(targetW = 1080, targetH = 1920) {
   if (document.fonts && document.fonts.ready) {
     try { await document.fonts.ready; } catch {}
   }
@@ -2910,27 +2916,119 @@ async function captureAllCardOverlays(targetW = 1080, targetH = 1920) {
   const prevCur = cur;
   const prevLocked = cards.map(c => c.classList.contains('quiz-locked'));
   const restore = freezeStageForPortraitCapture();
-  const overlays = [];
+  const slides = [];
   const scaleFactor = targetW / 1080;
+  const measureCtx = document.createElement('canvas').getContext('2d');
+
+  const getBucket = (el, root, card) => {
+    if (root !== card) return 0;
+    const inEl = el.closest('.in');
+    if (!inEl || !card.contains(inEl)) return 0;
+    const d = parseInt(inEl.style.getPropertyValue('--d') || '0', 10) || 0;
+    return Math.max(0, Math.min(4, d));
+  };
+
+  const renderTightCropLayer = (card, o, s, filterFn) => {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const X = r => (r.left - o.left) / s, Yy = r => (r.top - o.top) / s;
+    const expandRect = (r, padPx = 30) => {
+      if (!r || (!r.width && !r.height)) return;
+      minX = Math.min(minX, X(r) - padPx);
+      minY = Math.min(minY, Yy(r) - padPx);
+      maxX = Math.max(maxX, X(r) + r.width / s + padPx);
+      maxY = Math.max(maxY, Yy(r) + r.height / s + padPx);
+    };
+    for (const root of [document.getElementById('mark'), document.getElementById('site'), card]) {
+      if (!root) continue;
+      for (const e of root.querySelectorAll('*')) {
+        if (e.closest('svg,.quiz-wrap,.theme-bar') || getComputedStyle(e).display === 'none') continue;
+        if (!filterFn(e, root, 'border')) continue;
+        const cs = getComputedStyle(e);
+        if (parseFloat(cs.borderTopWidth) || parseFloat(cs.borderBottomWidth)) expandRect(e.getBoundingClientRect(), 8);
+      }
+      for (const svg of root.querySelectorAll('svg')) {
+        if (svg.closest('.quiz-wrap,.theme-bar') || getComputedStyle(svg).display === 'none') continue;
+        if (filterFn(svg, root, 'svg')) expandRect(svg.getBoundingClientRect(), 16);
+      }
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n; (n = tw.nextNode());) {
+        const p = n.parentElement;
+        if (p.closest('svg,.sr,.quiz-wrap,.theme-bar') || getComputedStyle(p).display === 'none' || p.closest('.dial-wide')) continue;
+        if (n.data.trim() && filterFn(p, root, 'text')) expandRect(p.getBoundingClientRect(), 34);
+      }
+    }
+    if (!Number.isFinite(minX)) return null;
+    const x0 = Math.max(0, Math.floor(minX * scaleFactor));
+    const y0 = Math.max(0, Math.floor(minY * scaleFactor));
+    const x1 = Math.min(targetW, Math.ceil(maxX * scaleFactor));
+    const y1 = Math.min(targetH, Math.ceil(maxY * scaleFactor));
+    const bw = x1 - x0, bh = y1 - y0;
+    if (bw <= 0 || bh <= 0) return null;
+
+    const cnv = document.createElement('canvas');
+    cnv.width = bw; cnv.height = bh;
+    const cx = cnv.getContext('2d');
+    cx.translate(-x0, -y0);
+    if (scaleFactor !== 1) cx.scale(scaleFactor, scaleFactor);
+    paintDomElementsOnto(cx, o, s, card, filterFn);
+    return { canvas: cnv, x: x0, y: y0, w: bw, h: bh };
+  };
+
   try {
     for (let idx = 0; idx < cards.length; idx++) {
-      const c = cards[idx];
+      const card = cards[idx];
       cards.forEach((node, k) => node.classList.toggle('on', k === idx));
-      c.classList.remove('quiz-locked');
+      card.classList.remove('quiz-locked');
       fitText();
-      c.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
-      c.querySelectorAll('.cnt').forEach(el => { el.textContent = F[el.dataset.f](+el.dataset.v); });
-      void c.offsetHeight;
+      card.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
+      card.querySelectorAll('.cnt').forEach(el => { el.textContent = F[el.dataset.f](+el.dataset.v); });
+      void card.offsetHeight;
       await new Promise(r => requestAnimationFrame(r));
       const o = stage.getBoundingClientRect(), s = o.width / 1080;
-      const ov = document.createElement('canvas');
-      ov.width = targetW; ov.height = targetH;
-      const ovCtx = ov.getContext('2d');
-      if (scaleFactor !== 1) ovCtx.scale(scaleFactor, scaleFactor);
-      paintDomElementsOnto(ovCtx, o, s, c);
-      overlays.push(ov);
+
+      // Capture animated numeric counters for smooth live count-up
+      const counters = [];
+      for (const el of card.querySelectorAll('.cnt')) {
+        if (getComputedStyle(el).display === 'none') continue;
+        const r = el.getBoundingClientRect();
+        if (!r.width) continue;
+        const cs = getComputedStyle(el);
+        const fontStr = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        measureCtx.font = fontStr;
+        const asc = measureCtx.measureText('H').fontBoundingBoxAscent || parseFloat(cs.fontSize) * 0.78;
+        const inRows = Boolean(el.closest('.rows'));
+        counters.push({
+          x: (r.left - o.left) / s,
+          rightX: (r.right - o.left) / s,
+          y: (r.top - o.top) / s + asc,
+          inRows,
+          font: fontStr,
+          color: cs.color,
+          v: +el.dataset.v,
+          f: el.dataset.f,
+          bucket: getBucket(el, card, card),
+        });
+      }
+
+      // Capture spinning aura emblem separately if visible on this slide
+      const spinLayer = renderTightCropLayer(card, o, s, (el, root, kind) => (
+        root === card && kind === 'svg' && el.classList.contains('aura-emblem')
+      ));
+
+      // Capture compact stagger buckets 0..4 (excluding .cnt counters & .aura-emblem)
+      const layers = [];
+      for (let b = 0; b <= 4; b++) {
+        const layer = renderTightCropLayer(card, o, s, (el, root, kind) => {
+          if (root === card && kind === 'svg' && el.classList.contains('aura-emblem')) return false;
+          if (kind === 'text' && el.closest('.cnt')) return false;
+          return getBucket(el, root, card) === b;
+        });
+        if (layer) layers.push({ bucket: b, ...layer });
+      }
+
+      slides.push({ layers, spinLayer, counters });
     }
-    return overlays;
+    return slides;
   } finally {
     cards.forEach((c, k) => {
       c.classList.toggle('on', k === prevCur);
@@ -3063,7 +3161,7 @@ function openShareDialog(startStoryDirect = false) {
   const cardSub = document.getElementById('share-card-sub');
   const storySub = document.getElementById('share-story-sub');
   if (cardSub) cardSub.textContent = 'Save or share slide ' + pad(cur + 1) + ' as a 1080 × 1920 image';
-  if (storySub) storySub.textContent = 'All ' + cards.length + ' slides · ' + Math.round(cards.length * 2.5) + 's 9:16 video ready for Stories';
+  if (storySub) storySub.textContent = 'All ' + cards.length + ' slides · ' + Math.round(cards.length * 3) + 's 9:16 video to post to your story';
   const chooser = document.getElementById('share-chooser');
   const exportView = document.getElementById('story-export-view');
   if (chooser) chooser.hidden = Boolean(startStoryDirect);
@@ -3073,24 +3171,37 @@ function openShareDialog(startStoryDirect = false) {
 }
 
 function pickStoryRecorderSpec(withAudio) {
+  const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
   const candidates = withAudio
-    ? [
-        { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
-        { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
-        { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
-        { mime: 'video/mp4', ext: 'mp4' },
-        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
-        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
-        { mime: 'video/webm', ext: 'webm' },
-      ]
-    : [
-        { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
-        { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
-        { mime: 'video/mp4', ext: 'mp4' },
-        { mime: 'video/webm;codecs=vp9', ext: 'webm' },
-        { mime: 'video/webm;codecs=vp8', ext: 'webm' },
-        { mime: 'video/webm', ext: 'webm' },
-      ];
+    ? (isSafari
+        ? [
+            { mime: 'video/mp4', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+            { mime: 'video/webm', ext: 'webm' },
+          ]
+        : [
+            { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+            { mime: 'video/mp4', ext: 'mp4' },
+            { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+            { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+            { mime: 'video/webm', ext: 'webm' },
+          ])
+    : (isSafari
+        ? [
+            { mime: 'video/mp4', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+            { mime: 'video/webm', ext: 'webm' },
+          ]
+        : [
+            { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+            { mime: 'video/mp4', ext: 'mp4' },
+            { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+            { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+            { mime: 'video/webm', ext: 'webm' },
+          ]);
   if (typeof MediaRecorder === 'undefined') return null;
   for (const item of candidates) {
     if (typeof MediaRecorder.isTypeSupported !== 'function' || MediaRecorder.isTypeSupported(item.mime)) {
@@ -3145,14 +3256,15 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
     return;
   }
 
-  let overlays = [];
+  let slides = [];
   let canceled = false;
-  let timerId = null;
+  let rafId = 0;
   let audioCleanup = null;
   const origW = cv.width, origH = cv.height, origSA = sA, origSB = sB;
 
   const finishCleanup = () => {
-    if (timerId) { clearInterval(timerId); timerId = null; }
+    storyExporting = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (audioCleanup) { audioCleanup(); audioCleanup = null; }
     if (gl) { cv.width = origW; cv.height = origH; sA = origSA; sB = origSB; dirty = true; }
   };
@@ -3160,7 +3272,7 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
   let recorder = null;
   storyRecStopFn = (isCancel) => {
     canceled = Boolean(isCancel);
-    if (timerId) { clearInterval(timerId); timerId = null; }
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (recorder && recorder.state !== 'inactive') {
       try { recorder.stop(); } catch {}
     } else {
@@ -3169,37 +3281,38 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
   };
 
   try {
-    overlays = await captureAllCardOverlays(recW, recH);
+    slides = await captureAnimatedSlideSpecs(recW, recH);
   } catch (err) {
     finishCleanup();
     if (statusEl) statusEl.textContent = 'Could not capture slides: ' + (err?.message || err);
     return;
   }
-  if (canceled || !overlays.length) {
+  if (canceled || !slides.length) {
     finishCleanup();
     return;
   }
 
-  const SLIDE_MS = 2500;
-  const TRANS_MS = 460;
-  const TOTAL_MS = overlays.length * SLIDE_MS;
+  const SLIDE_MS = 3000;
+  const TRANS_MS = 520;
+  const EXIT_MS = 240;
+  const TOTAL_MS = slides.length * SLIDE_MS;
   const wantSound = !forceVideoOnly && Boolean(document.getElementById('chk-story-sound')?.checked);
 
   // Record straight off the visible DOM-attached previewCanvas (required by iOS Safari WebKit captureStream)
   const rCtx = previewCanvas.getContext('2d');
-  const grainPat = rCtx.createPattern(grainTile, 'repeat');
 
-  let audioSetup = wantSound ? buildOfflineStoryAudio(overlays.length, SLIDE_MS) : null;
+  let audioSetup = wantSound ? buildOfflineStoryAudio(slides.length, SLIDE_MS) : null;
   if (audioSetup) audioCleanup = audioSetup.cleanup;
 
   const videoStream = previewCanvas.captureStream(30);
+  const videoTrack = videoStream.getVideoTracks()[0] || null;
   const combinedStream = new MediaStream(videoStream.getVideoTracks());
   if (audioSetup?.audioTrack) combinedStream.addTrack(audioSetup.audioTrack);
 
   let usedAudio = Boolean(audioSetup?.audioTrack);
   let spec = pickStoryRecorderSpec(usedAudio);
   const createRec = (stream, s) => {
-    const opts = { videoBitsPerSecond: isTouchMobile ? 3_800_000 : 5_500_000 };
+    const opts = { videoBitsPerSecond: isTouchMobile ? 2_600_000 : 5_500_000 };
     if (s && s.mime) opts.mimeType = s.mime;
     return new MediaRecorder(stream, opts);
   };
@@ -3284,11 +3397,82 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
     if (statusEl) statusEl.textContent = 'Ready · ' + Math.round(TOTAL_MS / 1000) + 's ' + (isWebm ? 'WebM' : 'MP4') + (usedAudio ? ' + audio' : '') + ' · ' + mb + ' MB';
   };
 
+  storyExporting = true;
   if (gl) { cv.width = isTouchMobile ? 360 : 540; cv.height = isTouchMobile ? 640 : 960; }
   const shaderT0 = performance.now();
+
+  const drawSlideAnimated = (sIdx, localMs) => {
+    const specSlide = slides[sIdx];
+    const hasExit = sIdx < slides.length - 1 && localMs > SLIDE_MS - EXIT_MS;
+    const exitU = hasExit ? Math.min(1, (localMs - (SLIDE_MS - EXIT_MS)) / EXIT_MS) : 0;
+    const slideAlpha = 1 - exitU * exitU;
+    const exitLiftY = -14 * exitU * scaleFactor;
+
+    const bucketMotion = (b) => {
+      const p = Math.max(0, Math.min(1, (localMs - b * 110) / 560));
+      const ease = 1 - Math.pow(1 - p, 3);
+      return {
+        alpha: slideAlpha * ease,
+        dy: (1 - ease) * 24 * scaleFactor + exitLiftY,
+      };
+    };
+
+    if (specSlide.spinLayer) {
+      const sl = specSlide.spinLayer;
+      const m0 = bucketMotion(0);
+      if (m0.alpha > 0.01) {
+        const ang = (localMs / 42000) * Math.PI * 2;
+        const cx = sl.x + sl.w / 2, cy = sl.y + sl.h / 2 + m0.dy;
+        rCtx.save();
+        rCtx.globalAlpha = m0.alpha;
+        rCtx.translate(cx, cy);
+        rCtx.rotate(ang);
+        rCtx.drawImage(sl.canvas, -sl.w / 2, -sl.h / 2);
+        rCtx.restore();
+      }
+    }
+
+    for (const layer of specSlide.layers) {
+      const bm = bucketMotion(layer.bucket);
+      if (bm.alpha <= 0.01) continue;
+      rCtx.save();
+      rCtx.globalAlpha = bm.alpha;
+      rCtx.drawImage(layer.canvas, layer.x, layer.y + bm.dy);
+      rCtx.restore();
+    }
+
+    if (specSlide.counters.length) {
+      rCtx.save();
+      if (scaleFactor !== 1) rCtx.scale(scaleFactor, scaleFactor);
+      rCtx.textBaseline = 'alphabetic';
+      for (const cnt of specSlide.counters) {
+        const bm = bucketMotion(cnt.bucket);
+        if (bm.alpha <= 0.01) continue;
+        const cp = Math.max(0, Math.min(1, (localMs - (cnt.bucket * 110 + 140)) / 1250));
+        const ce = 1 - Math.pow(1 - cp, 4);
+        let txt;
+        if (cp < 1) {
+          const isBig = cnt.f.startsWith('big') && unit(cnt.v)[0] > 1;
+          const end = isBig ? bigN(cnt.v) : cnt.v;
+          const dp = isBig && end % 1 ? 1 : 0;
+          const suf = cnt.f === 'big' ? bigU(cnt.v) : '';
+          txt = isBig ? (end * ce).toFixed(dp) + suf : nf(cnt.v * ce);
+        } else {
+          txt = F[cnt.f](cnt.v);
+        }
+        rCtx.globalAlpha = bm.alpha;
+        rCtx.font = cnt.font;
+        rCtx.fillStyle = cnt.color;
+        rCtx.textAlign = cnt.inRows ? 'right' : 'left';
+        rCtx.fillText(txt, cnt.inRows ? cnt.rightX : cnt.x, cnt.y + bm.dy / scaleFactor);
+      }
+      rCtx.restore();
+    }
+  };
+
   const drawComposedFrame = (elapsedMs) => {
     const tMs = Math.max(0, Math.min(TOTAL_MS, elapsedMs));
-    const idx = Math.min(overlays.length - 1, Math.floor(tMs / SLIDE_MS));
+    const idx = Math.min(slides.length - 1, Math.floor(tMs / SLIDE_MS));
     const localMs = tMs - idx * SLIDE_MS;
     const u = idx === 0 ? 1 : Math.min(1, localMs / TRANS_MS);
     const tr = u * u * (3 - 2 * u);
@@ -3303,23 +3487,14 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
       rCtx.drawImage(drawWrappedCardToCanvas(DATA, idx, redactNames), 0, 0, recW, recH);
     }
 
-    if (idx > 0 && u < 1) {
-      rCtx.save();
-      rCtx.globalAlpha = 1 - tr;
-      rCtx.drawImage(overlays[idx - 1], 0, -14 * tr * scaleFactor);
-      rCtx.globalAlpha = tr;
-      rCtx.drawImage(overlays[idx], 0, (1 - tr) * 18 * scaleFactor);
-      rCtx.restore();
-    } else {
-      rCtx.drawImage(overlays[idx], 0, 0);
-    }
+    drawSlideAnimated(idx, localMs);
 
-    // Animated 9:16 top story progress pills scaled proportionally to recW/recH
+    // Animated 9:16 top story progress pills across all slides
     rCtx.save();
     if (scaleFactor !== 1) rCtx.scale(scaleFactor, scaleFactor);
     const gap = 8, marginX = 32, totalW = 1080 - marginX * 2;
-    const barW = (totalW - gap * (overlays.length - 1)) / overlays.length;
-    for (let k = 0; k < overlays.length; k++) {
+    const barW = (totalW - gap * (slides.length - 1)) / slides.length;
+    for (let k = 0; k < slides.length; k++) {
       const bx = marginX + k * (barW + gap);
       rCtx.fillStyle = 'rgba(245, 248, 253, 0.24)';
       drawRoundedBar(rCtx, bx, 30, barW, 5, 2.5);
@@ -3331,38 +3506,36 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
     }
     rCtx.restore();
 
-    if (grainPat) {
-      rCtx.save();
-      rCtx.scale(1.5 * scaleFactor, 1.5 * scaleFactor);
-      rCtx.fillStyle = grainPat;
-      rCtx.fillRect(0, 0, 720, 1280);
-      rCtx.restore();
+    if (videoTrack && typeof videoTrack.requestFrame === 'function') {
+      try { videoTrack.requestFrame(); } catch {}
     }
 
     const pct = Math.min(99, Math.round((tMs / TOTAL_MS) * 100));
     const secLeft = Math.max(0, Math.ceil((TOTAL_MS - tMs) / 1000));
     if (progFill) progFill.style.width = pct + '%';
-    if (statusEl) statusEl.textContent = 'Recording slide ' + (idx + 1) + ' of ' + overlays.length + ' · ' + secLeft + 's left';
+    if (statusEl) statusEl.textContent = 'Recording slide ' + (idx + 1) + ' of ' + slides.length + ' · ' + secLeft + 's left';
   };
 
   drawComposedFrame(0);
   const startAt = performance.now();
+  let lastDrawAt = startAt;
   // Calling recorder.start() without timeslice fixes iOS Safari WebKit MP4 chunk muxing
   recorder.start();
-  timerId = setInterval(() => {
-    if (canceled || recorderErrored) {
-      clearInterval(timerId);
-      timerId = null;
+  const stepVideo = (now) => {
+    if (canceled || recorderErrored) return;
+    const elapsedMs = now - startAt;
+    if (now - lastDrawAt >= 30 || elapsedMs >= TOTAL_MS) {
+      lastDrawAt = now;
+      drawComposedFrame(elapsedMs);
+    }
+    if (elapsedMs >= TOTAL_MS) {
+      rafId = 0;
+      if (recorder.state !== 'inactive') recorder.stop();
       return;
     }
-    const elapsedMs = performance.now() - startAt;
-    drawComposedFrame(elapsedMs);
-    if (elapsedMs >= TOTAL_MS) {
-      clearInterval(timerId);
-      timerId = null;
-      if (recorder.state !== 'inactive') recorder.stop();
-    }
-  }, 33);
+    rafId = requestAnimationFrame(stepVideo);
+  };
+  rafId = requestAnimationFrame(stepVideo);
 }
 
 document.getElementById('share')?.addEventListener('click', () => openShareDialog(false));
