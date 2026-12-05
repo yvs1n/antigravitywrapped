@@ -525,8 +525,8 @@ html.desktop-wide #stage {
 
 /* Card 3 tokens */
 .c3-top { top: 236px; }
-.c3-num { font-size: 228px; }
-.c3-unit { font-size: 84px; }
+.c3-num { font-size: 228px; letter-spacing: -0.04em; }
+.c3-unit { font-size: 84px; letter-spacing: -0.03em; }
 .c3-sub { font-size: 56px; margin-top: 16px; }
 .c3-wp { margin-top: 24px; max-width: 760px; }
 .c3-bot { bottom: 236px; }
@@ -690,7 +690,7 @@ html.desktop-wide #stage {
 
 /* Card 7 summary */
 .c7-top { top: 226px; }
-.c7-year { font-size: 320px; margin: 20px 0 0 -18px; }
+.c7-year { font-size: 390px; letter-spacing: -0.03em; margin: 18px 0 0 -6px; }
 .c7-bot { top: 776px; }
 .c7-aura { font-size: 84px; }
 .c7-sub { margin-top: 18px; font-size: 29px; }

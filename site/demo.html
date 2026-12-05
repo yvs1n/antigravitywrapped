@@ -507,8 +507,8 @@ html.desktop-wide #stage {
 
 /* Card 3 tokens */
 .c3-top { top: 236px; }
-.c3-num { font-size: 228px; }
-.c3-unit { font-size: 84px; }
+.c3-num { font-size: 228px; letter-spacing: -0.04em; }
+.c3-unit { font-size: 84px; letter-spacing: -0.03em; }
 .c3-sub { font-size: 56px; margin-top: 16px; }
 .c3-wp { margin-top: 24px; max-width: 760px; }
 .c3-bot { bottom: 236px; }
@@ -672,7 +672,7 @@ html.desktop-wide #stage {
 
 /* Card 7 summary */
 .c7-top { top: 226px; }
-.c7-year { font-size: 320px; margin: 20px 0 0 -18px; }
+.c7-year { font-size: 390px; letter-spacing: -0.03em; margin: 18px 0 0 -6px; }
 .c7-bot { top: 776px; }
 .c7-aura { font-size: 84px; }
 .c7-sub { margin-top: 18px; font-size: 29px; }
@@ -3786,7 +3786,7 @@ function buildCardsMeta(D) {
       html: '<div class="blk c1-main">'
         + '<p class="m in">' + esc(D.year) + ' · ' + esc(D.timeZone) + ' · a year of Antigravity</p>'
         + '<h1 class="t in c1-title" style="--d:1"><span class="fit">Your year,</span><span class="fit">wrapped.</span></h1>'
-        + '<p class="p in c1-p" style="--d:3">' + N(t.userPrompts) + ' ' + pl(t.userPrompts, 'prompt') + ' and ' + N(t.totalToolCalls) + ' tool actions across ' + N(act.activeDays) + ' active ' + pl(act.activeDays, 'day') + '.</p>'
+        + '<p class="p in c1-p" style="--d:3">' + nf(t.userPrompts) + ' ' + pl(t.userPrompts, 'prompt') + ' and ' + nf(t.totalToolCalls) + ' tool actions across ' + nf(act.activeDays) + ' active ' + pl(act.activeDays, 'day') + '.</p>'
         + '<div class="arrow m in" style="--d:5"><span>01</span>' + arrow(260) + '<span>Tap to begin</span></div>'
         + '</div>'
     },
@@ -3797,13 +3797,13 @@ function buildCardsMeta(D) {
         + '<div class="c2-left">'
         +   '<h2 class="t fit in c2-title">You showed up relentlessly.</h2>'
         +   '<div class="n fit in c2-num" style="--d:1">' + N(t.userPrompts) + '</div>'
-        +   '<p class="p in c2-p" style="--d:2"><b>' + N(perDay) + ' ' + pl(perDay, 'prompt') + ' a day</b> across ' + N(act.activeDays) + ' ' + pl(act.activeDays, 'day') + (peakMonth ? ' — peaking in <b>' + esc(peakMonth.month) + '</b>.' : '.') + '</p>'
+        +   '<p class="p in c2-p" style="--d:2"><b>' + nf(perDay) + ' ' + pl(perDay, 'prompt') + ' a day</b> across ' + nf(act.activeDays) + ' ' + pl(act.activeDays, 'day') + (peakMonth ? ' — peaking in <b>' + esc(peakMonth.month) + '</b>.' : '.') + '</p>'
         +   (heatmapSvg ? '<div class="in hmap-wrap" style="--d:3">' + heatmapSvg + '</div>' : (monthSvg ? '<div class="in mchart-wrap" style="--d:3">' + monthSvg + '</div>' : ''))
         + '</div>'
         + '<div class="rows m in" style="--d:3">'
         +   '<div><span>Sessions shipped</span><b>' + N(t.sessions) + '</b></div>'
         +   (peakMonth ? '<div><span>Peak month · ' + esc(peakMonth.month) + '</span><b>' + N(peakMonth.prompts) + ' prompts</b></div>' : '<div><span>Model responses</span><b>' + N(t.modelResponses) + '</b></div>')
-        +   (weekendPrompts > 0 ? '<div><span>Weekend coding</span><b>' + N(weekendPct) + '%</b></div>' : '')
+        +   (weekendPrompts > 0 ? '<div><span>Weekend coding</span><b>' + weekendPct + '%</b></div>' : '')
         +   '<div><span>Longest marathon</span><b>' + (D.marathon ? N(D.marathon.steps) + ' steps' + (marDur ? ' · ' + marDur : '') : '—') + '</b></div>'
         + '</div>'
         + '</div>'
@@ -3813,12 +3813,12 @@ function buildCardsMeta(D) {
       lt: true,
       fb: 'radial-gradient(circle at 66% 54%, #2b7fff 0 16%, #34a853 22%, #fbbc04 28%, #ea4335 34%, #f5f8fd 46%, #e4ecfb 68%, #080a0f)',
       html: '<div class="blk ink c3-top">'
-        + '<div style="display:flex;align-items:baseline;gap:20px"><span class="n c3-num">' + N(t.totalTokens, 'bigN') + '</span><span class="t in c3-unit" style="--d:1">' + esc(bigU(t.totalTokens, true)) + '</span></div>'
+        + '<div style="display:flex;align-items:baseline;gap:14px"><span class="n c3-num">' + N(t.totalTokens, 'bigN') + '</span><span class="t in c3-unit">' + esc(bigU(t.totalTokens, true)) + '</span></div>'
         + '<h2 class="t in c3-sub" style="--d:1">tokens processed.</h2>'
-        + '<p class="p in c3-wp" style="--d:2">Roughly <i>War and Peace</i> <b>' + N(wp) + ' ' + pl(wp, 'time') + '</b> over.</p>'
+        + '<p class="p in c3-wp" style="--d:2">Roughly <i>War and Peace</i> <b>' + nf(wp) + ' ' + pl(wp, 'time') + '</b> over.</p>'
         + '</div>'
         + '<div class="blk c3-bot">'
-        +   '<p class="p in" style="--d:3">' + (t.cacheHitRate >= 50 ? '<b>' + N(t.cacheHitRate, 'dec1') + '%</b> recalled straight from instant cache — huge codebase context without cold starts.' : 'Fresh context streamed at <b>' + N(tokPerPrompt, 'big') + ' tokens</b> per prompt.') + '</p>'
+        +   '<p class="p in" style="--d:3">' + (t.cacheHitRate >= 50 ? '<b>' + esc(t.cacheHitRate) + '%</b> recalled straight from instant cache — huge codebase context without cold starts.' : 'Fresh context streamed at <b>' + big(tokPerPrompt) + ' tokens</b> per prompt.') + '</p>'
         +   '<div class="rows m in" style="--d:4">'
         +     '<div><span>Input context</span><b>' + N(t.inputTokens, 'big') + '</b></div>'
         +     '<div><span>Cached reads</span><b>' + N(t.cacheReadTokens, 'big') + '</b></div>'
@@ -3845,8 +3845,8 @@ function buildCardsMeta(D) {
         +   '</div>'
         +   '<div class="c4-reveal">'
         +     '<div class="quiz-verdict" id="quiz-verdict"' + (quizVerdictText ? '' : ' hidden') + '>' + esc(quizVerdictText) + '</div>'
-        +     '<p class="m in">Peak hour · ' + N(act.hourlyPrompts[ph] || 0) + ' ' + pl(act.hourlyPrompts[ph] || 0, 'prompt') + '</p>'
-        +     '<div class="in c4-num-wrap" style="--d:1"><span class="n" style="display:inline">' + N(ph, 'hrNum') + '</span><span class="t" style="font-size:.36em;margin-left:.2em">' + esc(hr(ph).split(' ')[1]) + '</span></div>'
+        +     '<p class="m in">Peak hour · ' + nf(act.hourlyPrompts[ph] || 0) + ' ' + pl(act.hourlyPrompts[ph] || 0, 'prompt') + '</p>'
+        +     '<div class="in c4-num-wrap" style="--d:1"><span class="n" style="display:inline">' + esc(hr(ph).split(' ')[0]) + '</span><span class="t" style="font-size:.36em;margin-left:.2em">' + esc(hr(ph).split(' ')[1]) + '</span></div>'
         +     '<p class="p in c4-p" style="--d:2"><b>' + esc(owl) + '.</b> ' + esc(OWL[owl]) + '</p>'
         +     '<div class="spec m in" style="--d:3">'
         +       '<span>Longest streak</span><b>' + N(act.longestStreak) + ' ' + pl(act.longestStreak, 'day') + '</b>'
@@ -3863,13 +3863,13 @@ function buildCardsMeta(D) {
         + '<div class="c2-left">'
         +   '<h2 class="t fit in c2-title">' + (hasSwarm ? 'Your agent swarm scaled up.' : 'Every prompt set tools in motion.') + '</h2>'
         +   '<div class="n fit in c2-num" style="--d:1">' + N(hasSwarm ? t.subagentSessions : t.totalToolCalls) + '</div>'
-        +   '<p class="p in c2-p" style="--d:2">' + (hasSwarm ? '<b>subagent swarms</b> up to depth <b>' + N(t.maxNestingDepth) + '</b> — roughly <b>' + N(toolsPerPrompt) + ' tool actions</b> per prompt.' : '<b>tool calls executed</b> — roughly <b>' + N(toolsPerPrompt) + ' actions</b> per prompt.') + '</p>'
+        +   '<p class="p in c2-p" style="--d:2">' + (hasSwarm ? '<b>subagent swarms</b> up to depth <b>' + nf(t.maxNestingDepth) + '</b> — roughly <b>' + nf(toolsPerPrompt) + ' tool actions</b> per prompt.' : '<b>tool calls executed</b> — roughly <b>' + nf(toolsPerPrompt) + ' actions</b> per prompt.') + '</p>'
         + '</div>'
         + '<div class="rows m in" style="--d:3">'
         +   '<div><span>Total tool calls</span><b>' + N(t.totalToolCalls) + '</b></div>'
         +   '<div><span>Model responses</span><b>' + N(t.modelResponses) + '</b></div>'
-        +   (cats[0] ? '<div><span>Top focus · ' + esc(cats[0].category) + '</span><b>' + N(cats[0].percentage, 'dec1') + '%</b></div>' : '')
-        +   (cats[1] ? '<div><span>Second focus · ' + esc(cats[1].category) + '</span><b>' + N(cats[1].percentage, 'dec1') + '%</b></div>' : '')
+        +   (cats[0] ? '<div><span>Top focus · ' + esc(cats[0].category) + '</span><b>' + esc(cats[0].percentage) + '%</b></div>' : '')
+        +   (cats[1] ? '<div><span>Second focus · ' + esc(cats[1].category) + '</span><b>' + esc(cats[1].percentage) + '%</b></div>' : '')
         + '</div>'
         + '</div>'
     },
@@ -3878,7 +3878,7 @@ function buildCardsMeta(D) {
       fb: 'linear-gradient(125deg, #080a0f 24%, #0a1a4e 52%, #2b7fff 78%, #56b4ff)',
       fs: 'linear-gradient(90deg, rgba(8,10,15,.88) 30%, rgba(8,10,15,.48))',
       html: '<div class="blk c5-top">'
-        + '<p class="m in">' + (topProjPct ? 'Top workspace pulled <b>' + N(topProjPct) + '%</b> of your sessions' : 'Where the year went · by sessions') + '</p>'
+        + '<p class="m in">' + (topProjPct ? 'Top workspace pulled <b>' + topProjPct + '%</b> of your sessions' : 'Where the year went · by sessions') + '</p>'
         + '<ol class="pl">'
         + (projs.length ? projs.map((p, k) => '<li class="in" style="--d:' + (k + 1) + '"><span class="m">' + pad(k + 1) + ' · ' + N(p.sessions) + ' ' + pl(p.sessions, 'session') + '</span><span class="t fit pl-' + k + '">' + esc(projLabel(p.name, k)) + '</span></li>').join('') : '<li class="in"><span class="t" style="font-size:56px">Local sessions</span></li>')
         + '</ol>'
@@ -3886,8 +3886,8 @@ function buildCardsMeta(D) {
         + '<div class="blk c5-bot">'
         +   '<p class="m in" style="--d:6">Lead instrument</p>'
         +   '<div class="n fit in c5-tool" style="--d:7">' + esc(T0.name) + '</div>'
-        +   '<p class="p in c5-p" style="--d:8">called <b>' + N(T0.count) + '</b> times — <b>' + N(toolPct) + '%</b> of all tool calls.</p>'
-        +   (T1 ? '<p class="m fit in c5-more" style="--d:9">With ' + tools.slice(1).map(x => '<b>' + esc(x.name) + '</b> ' + N(x.count)).join(' · ') + '</p>' : '')
+        +   '<p class="p in c5-p" style="--d:8">called <b>' + nf(T0.count) + '</b> times — <b>' + toolPct + '%</b> of all tool calls.</p>'
+        +   (T1 ? '<p class="m fit in c5-more" style="--d:9">With ' + tools.slice(1).map(x => '<b>' + esc(x.name) + '</b> ' + nf(x.count)).join(' · ') + '</p>' : '')
         + '</div>'
     },
     {
@@ -3900,9 +3900,9 @@ function buildCardsMeta(D) {
         +   '<h2 class="in" style="--d:1;margin-top:20px">' + (archHead ? '<span class="t c6-head">' + esc(archHead) + '</span>' : '') + '<span class="n fit c6-tail">' + esc(archTail) + '</span></h2>'
         +   '<p class="p in c6-p" style="--d:2">' + esc(D.aura.subtitle) + '</p>'
         +   '<div class="rows m in" style="--d:3">'
-        +     '<div><span>Subagent swarms</span><b>' + N(t.subagentSessions) + ' · depth ' + N(t.maxNestingDepth) + '</b></div>'
+        +     '<div><span>Subagent swarms</span><b>' + N(t.subagentSessions) + ' · depth ' + nf(t.maxNestingDepth) + '</b></div>'
         +     '<div><span>Total tool calls</span><b>' + N(t.totalToolCalls) + '</b></div>'
-        +     (topCat ? '<div><span>Primary focus</span><b>' + esc(topCat.category) + ' · ' + N(topCat.percentage, 'dec1') + '%</b></div>' : '<div><span>Daily cadence</span><b>' + N(perDay) + ' / day</b></div>')
+        +     (topCat ? '<div><span>Primary focus</span><b>' + esc(topCat.category) + ' · ' + esc(topCat.percentage) + '%</b></div>' : '<div><span>Daily cadence</span><b>' + N(perDay) + ' / day</b></div>')
         +   '</div>'
         + '</div>'
     },
@@ -3919,7 +3919,7 @@ function buildCardsMeta(D) {
         +     '<h2 class="t fit in c7-aura" style="--d:2">' + esc(D.aura.name) + '</h2>'
         +     '<p class="p in c7-sub" style="--d:2">' + esc(D.aura.subtitle) + '</p>'
         +   '</div>'
-        +   '<p class="sum-p in" style="--d:3"><b>' + N(t.userPrompts) + '</b> ' + pl(t.userPrompts, 'prompt') + '. <b>' + N(t.totalTokens, 'big') + '</b> tokens. <b>' + N(t.cacheHitRate, 'dec1') + '%</b> cache hit. <b>' + N(act.activeDays) + '</b> active ' + pl(act.activeDays, 'day') + (peakMonth ? '. Peaked in <b>' + esc(peakMonth.month) + '</b>' : '') + ' at <b>' + N(ph, 'hrNum') + ' ' + esc(hr(ph).split(' ')[1]) + '</b>.</p>'
+        +   '<p class="sum-p in" style="--d:3"><b>' + nf(t.userPrompts) + '</b> ' + pl(t.userPrompts, 'prompt') + '. <b>' + big(t.totalTokens) + '</b> tokens. <b>' + esc(t.cacheHitRate) + '%</b> cache hit. <b>' + nf(act.activeDays) + '</b> active ' + pl(act.activeDays, 'day') + (peakMonth ? '. Peaked in <b>' + esc(peakMonth.month) + '</b>' : '') + ' at <b>' + esc(hr(ph)) + '</b>.</p>'
         +   '<div class="cols m in" style="--d:4">'
         +     '<div><p>Top workspaces</p><ol>' + (projs.length ? projs.map((p, k) => '<li>' + pad(k + 1) + ' ' + esc(projLabel(p.name, k)) + '</li>').join('') : '<li>—</li>') + '</ol></div>'
         +     '<dl><dt>Top Tool</dt><dd>' + esc(T0.name) + '</dd><dt>Swarms</dt><dd>' + N(t.subagentSessions) + ' runs</dd><dt>Streak</dt><dd>' + N(act.longestStreak) + ' days</dd></dl>'
@@ -4572,11 +4572,15 @@ let META = [], cards = [], fills = [];
 const DUR = 7000;
 let cur = -1, elapsed = 0, last = performance.now(), held = false, paused = RM, downAt = 0;
 
+let _cntSeq = 0;
 function countUp(card) {
   if (RM || !card) return;
+  const seq = ++_cntSeq;
   card.querySelectorAll('.cnt').forEach(el => {
     const v = +el.dataset.v, f = el.dataset.f, t0 = performance.now();
+    el._cntRun = seq;
     const step = now => {
+      if (el._cntRun !== seq) return;
       let p = Math.min(1, Math.max(0, (now - t0 - 250) / 1600)); p = 1 - Math.pow(1 - p, 4);
       if (p < 1 && card.classList.contains('on')) { el.textContent = formatCounterAt(v, f, p); requestAnimationFrame(step); }
       else el.textContent = F[f](v);
@@ -4585,8 +4589,10 @@ function countUp(card) {
   });
 }
 
-function fitText() {
-  document.querySelectorAll('.cnt').forEach(c => { c.textContent = F[c.dataset.f](+c.dataset.v); });
+function fitText(keepCounterText = false) {
+  if (!keepCounterText) {
+    document.querySelectorAll('.cnt').forEach(c => { c.textContent = F[c.dataset.f](+c.dataset.v); });
+  }
   document.querySelectorAll('.fit').forEach(e => {
     e.style.fontSize = '';
     let fs = parseFloat(getComputedStyle(e).fontSize);
@@ -4908,7 +4914,7 @@ async function captureAnimatedSlideSpecs(targetW = 1080, targetH = 1920) {
       await new Promise(r => requestAnimationFrame(r));
       const o = stage.getBoundingClientRect(), s = o.width / 1080;
 
-      // Capture animated numeric counters for smooth live count-up
+      // Capture animated numeric counters (plus inline .c3-unit suffix so "billion" hugs the counting digit cleanly)
       const counters = [];
       for (const el of card.querySelectorAll('.cnt')) {
         if (getComputedStyle(el).display === 'none') continue;
@@ -4918,18 +4924,28 @@ async function captureAnimatedSlideSpecs(targetW = 1080, targetH = 1920) {
         const fontStr = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
         measureCtx.font = fontStr;
         const asc = measureCtx.measureText('H').fontBoundingBoxAscent || parseFloat(cs.fontSize) * 0.78;
-        const inRows = Boolean(el.closest('.rows') || el.closest('.spec') || el.closest('.cols'));
-        const alignedEnd = inRows && Boolean(el.closest('.rows'));
+        const inRows = Boolean(el.closest('.rows'));
+        const nextSibling = el.parentElement?.classList.contains('c3-num') ? el.parentElement.nextElementSibling : null;
+        let unitInfo = null;
+        if (nextSibling && nextSibling.classList.contains('c3-unit')) {
+          const ucs = getComputedStyle(nextSibling);
+          unitInfo = {
+            text: nextSibling.textContent,
+            font: ucs.fontStyle + ' ' + ucs.fontWeight + ' ' + ucs.fontSize + ' ' + ucs.fontFamily,
+            color: ucs.color,
+          };
+        }
         counters.push({
           x: (r.left - o.left) / s,
           rightX: (r.right - o.left) / s,
           y: (r.top - o.top) / s + asc,
-          inRows: alignedEnd,
+          inRows,
           font: fontStr,
           color: cs.color,
           v: +el.dataset.v,
           f: el.dataset.f,
           bucket: getBucket(el, card, card),
+          unitInfo,
         });
       }
 
@@ -4938,12 +4954,12 @@ async function captureAnimatedSlideSpecs(targetW = 1080, targetH = 1920) {
         root === card && kind === 'svg' && el.classList.contains('aura-emblem')
       ));
 
-      // Capture compact stagger buckets 0..4 (excluding .cnt counters & .aura-emblem)
+      // Capture compact stagger buckets 0..4 (excluding .cnt counters, attached .c3-unit, & .aura-emblem)
       const layers = [];
       for (let b = 0; b <= 4; b++) {
         const layer = renderTightCropLayer(card, o, s, (el, root, kind) => {
           if (root === card && kind === 'svg' && el.classList.contains('aura-emblem')) return false;
-          if (kind === 'text' && el.closest('.cnt')) return false;
+          if (kind === 'text' && (el.closest('.cnt') || el.closest('.c3-unit'))) return false;
           return getBucket(el, root, card) === b;
         });
         if (layer) layers.push({ bucket: b, ...layer });
@@ -5085,7 +5101,7 @@ function openShareDialog(startStoryDirect = false) {
   const cardSub = document.getElementById('share-card-sub');
   const storySub = document.getElementById('share-story-sub');
   if (cardSub) cardSub.textContent = 'Save or share slide ' + pad(cur + 1) + ' as a 1080 × 1920 image';
-  if (storySub) storySub.textContent = 'All ' + cards.length + ' slides · ' + Math.round(cards.length * 3) + 's 9:16 video to post to your story';
+  if (storySub) storySub.textContent = 'All ' + cards.length + ' slides · ' + Math.round(cards.length * 4) + 's 9:16 video to post to your story';
   const chooser = document.getElementById('share-chooser');
   const exportView = document.getElementById('story-export-view');
   if (chooser) chooser.hidden = Boolean(startStoryDirect);
@@ -5157,19 +5173,21 @@ async function pickWebCodecsVideoConfig(width, height, bitrate) {
   return null;
 }
 
-async function renderOfflineAacBuffer(slideCount, slideMs, sampleRate = 44100) {
+async function renderOfflineAacBuffer(slideCount, slideMs) {
   const OffCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (typeof AudioEncoder !== 'function' || typeof AudioData !== 'function' || !OffCtx) return null;
-  try {
-    const aSupp = await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate, bitrate: 128_000 });
-    if (!aSupp || !aSupp.supported) return null;
-    const totalSec = (slideCount * slideMs) / 1000;
-    const offCtx = new OffCtx(2, Math.ceil(totalSec * sampleRate), sampleRate);
-    scheduleStorySoundGraph(offCtx, offCtx.destination, slideCount, slideMs);
-    return await offCtx.startRendering();
-  } catch {
-    return null;
+  for (const sampleRate of [48000, 44100]) {
+    try {
+      const aSupp = await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate, bitrate: 128_000 });
+      if (!aSupp || !aSupp.supported) continue;
+      const totalSec = (slideCount * slideMs) / 1000;
+      const offCtx = new OffCtx(2, Math.ceil(totalSec * sampleRate), sampleRate);
+      scheduleStorySoundGraph(offCtx, offCtx.destination, slideCount, slideMs, true);
+      const buffer = await offCtx.startRendering();
+      return { buffer, sampleRate };
+    } catch {}
   }
+  return null;
 }
 
 async function startStorySlideshowExport(forceVideoOnly = false) {
@@ -5242,9 +5260,9 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
   }
 
   const FPS = 30;
-  const SLIDE_MS = 3000;
-  const TRANS_MS = 520;
-  const EXIT_MS = 240;
+  const SLIDE_MS = 4000;
+  const TRANS_MS = 560;
+  const EXIT_MS = 260;
   const TOTAL_MS = slides.length * SLIDE_MS;
   const TOTAL_FRAMES = Math.round((TOTAL_MS / 1000) * FPS);
   const wantSound = !forceVideoOnly && Boolean(document.getElementById('chk-story-sound')?.checked);
@@ -5340,6 +5358,13 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
         rCtx.fillStyle = cnt.color;
         rCtx.textAlign = cnt.inRows ? 'right' : 'left';
         rCtx.fillText(txt, cnt.inRows ? cnt.rightX : cnt.x, cnt.y + bm.dy / scaleFactor);
+        if (cnt.unitInfo) {
+          const numW = rCtx.measureText(txt).width;
+          rCtx.font = cnt.unitInfo.font;
+          rCtx.fillStyle = cnt.unitInfo.color;
+          rCtx.textAlign = 'left';
+          rCtx.fillText(cnt.unitInfo.text, cnt.x + numW + 14, cnt.y + bm.dy / scaleFactor);
+        }
       }
       rCtx.restore();
     }
@@ -5399,12 +5424,14 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
   if (wcVideoCfg && !canceled) {
     let vEnc = null, aEnc = null;
     try {
-      const aacBuf = wantSound ? await renderOfflineAacBuffer(slides.length, SLIDE_MS, 44100) : null;
+      const aacRes = wantSound ? await renderOfflineAacBuffer(slides.length, SLIDE_MS) : null;
+      const aacBuf = aacRes?.buffer || null;
+      const aacRate = aacRes?.sampleRate || 44100;
       const hasWcAudio = Boolean(aacBuf);
       const muxer = new Mp4Muxer.Muxer({
         target: new Mp4Muxer.ArrayBufferTarget(),
         video: { codec: 'avc', width: recW, height: recH },
-        audio: hasWcAudio ? { codec: 'aac', numberOfChannels: 2, sampleRate: 44100 } : undefined,
+        audio: hasWcAudio ? { codec: 'aac', numberOfChannels: 2, sampleRate: aacRate } : undefined,
         fastStart: 'in-memory',
         firstTimestampBehavior: 'offset',
       });
@@ -5421,7 +5448,7 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
           output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
           error: (e) => { encErr = e || new Error('AudioEncoder failed'); },
         });
-        aEnc.configure({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate: 44100, bitrate: 128_000 });
+        aEnc.configure({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate: aacRate, bitrate: 128_000 });
         const ch0 = aacBuf.getChannelData(0), ch1 = aacBuf.getChannelData(1);
         const chunkFrames = 1024;
         for (let off = 0; off < aacBuf.length; off += chunkFrames) {
@@ -5431,10 +5458,10 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
           planar.set(ch1.subarray(off, off + nFrames), nFrames);
           const ad = new AudioData({
             format: 'f32-planar',
-            sampleRate: 44100,
+            sampleRate: aacRate,
             numberOfFrames: nFrames,
             numberOfChannels: 2,
-            timestamp: Math.round((off / 44100) * 1_000_000),
+            timestamp: Math.round((off / aacRate) * 1_000_000),
             data: planar,
           });
           aEnc.encode(ad);
@@ -5923,14 +5950,16 @@ function createAmbientGraph(ctx, destNode) {
   return { master, echo, lfo, oscs, playNote };
 }
 
-function scheduleStorySoundGraph(rCtx, destNode, slideCount, slideMs) {
+function scheduleStorySoundGraph(rCtx, destNode, slideCount, slideMs, isVideoRender = false) {
   const g = createAmbientGraph(rCtx, destNode);
   const totalSec = (slideCount * slideMs) / 1000;
   const t0 = rCtx.currentTime;
+  const masterPeak = isVideoRender ? 0.92 : 0.45;
+  const notePeak = isVideoRender ? 0.19 : 0.068;
   g.master.gain.setValueAtTime(0.0001, t0);
-  g.master.gain.linearRampToValueAtTime(0.45, t0 + 0.35);
+  g.master.gain.linearRampToValueAtTime(masterPeak, t0 + 0.30);
   if (totalSec > 0.6) {
-    g.master.gain.setValueAtTime(0.45, t0 + totalSec - 0.5);
+    g.master.gain.setValueAtTime(masterPeak, t0 + totalSec - 0.55);
     g.master.gain.linearRampToValueAtTime(0.0001, t0 + totalSec);
   }
   for (let s = 0; s < slideCount; s++) {
@@ -5941,8 +5970,11 @@ function scheduleStorySoundGraph(rCtx, destNode, slideCount, slideMs) {
         try { o.frequency.exponentialRampToValueAtTime(m.pad[i % m.pad.length], t0 + slideSec + 0.9); } catch {}
       });
     }
-    g.playNote(m.notes[m.notes.length - 2], 0.068, 2.1, t0 + slideSec + 0.06);
-    g.playNote(m.notes[(s * 3 + 1) % m.notes.length], 0.062, 2.0, t0 + slideSec + 1.15);
+    g.playNote(m.notes[m.notes.length - 2], notePeak, 2.3, t0 + slideSec + 0.06);
+    g.playNote(m.notes[(s * 3 + 1) % m.notes.length], notePeak * 0.9, 2.1, t0 + slideSec + 1.35);
+    if (slideMs >= 3600) {
+      g.playNote(m.notes[(s * 2 + 3) % m.notes.length], notePeak * 0.82, 2.0, t0 + slideSec + 2.65);
+    }
   }
   return g;
 }
@@ -6152,7 +6184,7 @@ document.addEventListener('visibilitychange', () => { dirty = true; });
         redactNames = Boolean(DATA.redactedProjects);
       }
       renderStory();
-      document.fonts?.ready.then(() => { fitText(); countUp(cards[cur]); });
+      document.fonts?.ready.then(() => { fitText(true); });
     }
   }
   requestAnimationFrame(tick);
