@@ -26,6 +26,7 @@ export function safeJsonForScript(value) {
  *   mode?: 'standalone' | 'desktop' | 'demo',
  *   allowGoogleFonts?: boolean,
  *   localFonts?: boolean,
+ *   fontBaseUrl?: string,
  *   fontDataUris?: { googleSansFlex?: string, robotoFlex?: string, googleSans?: string },
  *   title?: string
  * }} [options]
@@ -35,13 +36,14 @@ export function renderWrappedHtml(initialStats, options = {}) {
   const mode = options.mode ?? 'standalone';
   const allowGoogleFonts = Boolean(options.allowGoogleFonts);
   const localFonts = Boolean(options.localFonts);
+  const fontBaseUrl = options.fontBaseUrl || '';
   const fontDataUris = options.fontDataUris || null;
   const title = options.title ?? 'Antigravity Wrapped';
 
   let csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob:;";
   if (allowGoogleFonts) {
-    csp = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'unsafe-inline'; img-src 'self' data: blob:;";
-  } else if (localFonts || fontDataUris) {
+    csp = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://agywrapped.yassinr.me;";
+  } else if (localFonts || fontDataUris || fontBaseUrl) {
     csp = "default-src 'none'; style-src 'unsafe-inline'; font-src 'self' data:; script-src 'unsafe-inline'; img-src 'self' data: blob:;";
   }
 
@@ -65,7 +67,7 @@ ${allowGoogleFonts ? `<meta name="description" content="Interactive 9:16 Antigra
 <link rel="canonical" href="https://agywrapped.yassinr.me/demo.html">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">` : ''}
 ${googleFontsLinks}
-<style>${buildDeckStyles({ allowGoogleFonts, localFonts, fontDataUris })}</style>
+<style>${buildDeckStyles({ allowGoogleFonts, localFonts, fontBaseUrl, fontDataUris })}</style>
 </head>
 <body>
 <canvas id="bg-silk" aria-hidden="true"></canvas>
@@ -91,8 +93,8 @@ ${mode === 'demo' ? '<a class="back-pill" href="./index.html" aria-label="Back t
     <h1 id="loading-title">Scanning your Antigravity year…</h1>
     <p id="loading-desc">Reading timestamps, token counts, and workspace basenames from <code>~/.gemini/antigravity</code>. Prompts and code stay untouched.</p>
     <div class="loading-bar" aria-hidden="true"></div>
-    <label class="setup-check"><input type="checkbox" id="chk-loading-redact"><span>Anonymize project names (<code>Project A</code>, <code>Project B</code>…) before scanning &amp; exporting</span></label>
-    <div class="setup-actions">
+    <label class="setup-check" ${mode === 'desktop' ? '' : 'hidden'}><input type="checkbox" id="chk-loading-redact"><span>Anonymize project names (<code>Project A</code>, <code>Project B</code>…) before scanning &amp; exporting</span></label>
+    <div class="setup-actions" ${mode === 'desktop' ? '' : 'hidden'}>
       <button id="btn-loading-folder" class="btn-secondary" type="button">Choose folder…</button>
       <button id="btn-loading-demo" class="btn-secondary" type="button">Preview sample</button>
     </div>
@@ -104,15 +106,17 @@ ${mode === 'demo' ? '<a class="back-pill" href="./index.html" aria-label="Back t
   <div class="empty-box">
     <div class="loading-logo">
       <svg width="24" height="24" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M50 7C61 7 68 25 76 54C81 71 88 83 94 89C97 92 93 96 89 93C74 82 66 64 50 64C34 64 26 82 11 93C7 96 3 92 6 89C12 83 19 71 24 54C32 25 39 7 50 7Z"/></svg>
-      <span>Setup</span>
+      <span>${mode === 'desktop' ? 'Setup' : 'One-Time Link'}</span>
     </div>
     <h1 id="empty-title">No Antigravity activity found</h1>
     <p id="empty-desc">Checked <code>~/.gemini/antigravity</code> for local session history. Pick your Antigravity data folder or preview with sample metrics.</p>
-    <label class="setup-check"><input type="checkbox" id="chk-empty-redact"><span>Anonymize project names (<code>Project A</code>, <code>Project B</code>…)</span></label>
+    <label class="setup-check" ${mode === 'desktop' ? '' : 'hidden'}><input type="checkbox" id="chk-empty-redact"><span>Anonymize project names (<code>Project A</code>, <code>Project B</code>…)</span></label>
     ${mode === 'desktop' ? `<div class="setup-actions">
       <button id="btn-empty-folder" class="btn-primary" type="button">Choose Antigravity folder</button>
       <button id="btn-empty-demo" class="btn-secondary" type="button">Preview with sample data</button>
-    </div>` : ''}
+    </div>` : `<div class="setup-actions">
+      <button id="btn-empty-demo" class="btn-primary" type="button">Preview sample deck</button>
+    </div>`}
     <div class="loading-foot"><span>by <b>yassinr.me</b> · inspired by <b>potakaaa</b> (MIT)</span>${mode === 'desktop' ? '<button type="button" class="btn-update-link" data-check-update>Check for updates</button>' : ''}</div>
   </div>
 </div>
@@ -139,11 +143,11 @@ ${mode === 'desktop' ? `
     <h2 id="qr-title">Send to your phone</h2>
     <button id="btn-qr-close" class="share-like" type="button"><span>Close</span></button>
   </div>
-  <div class="qr-box" id="qr-box" aria-label="One-time Wi-Fi QR code">
+  <div class="qr-box" id="qr-box" aria-label="Encrypted one-time web QR code">
     <div id="qr-svg-wrap" style="width:100%;height:100%"></div>
-    <div class="qr-used-badge" id="qr-used-badge" hidden><b>Opened on device</b><span>This one-time code is now disabled</span></div>
+    <div class="qr-used-badge" id="qr-used-badge" hidden><b>Opened on device</b><span>This one-time web link is now wiped</span></div>
   </div>
-  <p class="qr-meta" id="qr-countdown">One-time Wi-Fi QR · expires in <b>10:00</b></p>
+  <p class="qr-meta" id="qr-countdown">Encrypted one-time web QR · expires in <b>10:00</b></p>
   <div class="qr-url" id="qr-url"></div>
   <div class="qr-actions">
     <button id="btn-qr-refresh" class="share-like" type="button"><span>Generate new QR</span></button>
@@ -241,29 +245,72 @@ function buildAuraEmblem(auraId) {
   return '<svg class="aura-emblem aura-spin" viewBox="0 0 540 540" fill="none" aria-hidden="true">' + rings + core + '</svg>';
 }
 
-// Hydrate stats from URL hash #d=<deflated-base64url> so template page works on any phone with zero server storage
+function b64uToBytes(str) {
+  const b64 = String(str).replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (b64.length % 4)) % 4;
+  const bin = atob(b64 + '='.repeat(padLen));
+  return Uint8Array.from(bin, c => c.charCodeAt(0));
+}
+
+function normalizeParsedStats(parsed) {
+  if (!parsed || !parsed.totals || !parsed.activity || !parsed.aura) return null;
+  if (Array.isArray(parsed.activity.dailyHeatmap)) {
+    parsed.activity.dailyHeatmap = parsed.activity.dailyHeatmap.map(d => Array.isArray(d) ? { date: d[0], prompts: d[1] } : d);
+  }
+  return { ...parsed, sourceStatus: { dataFound: true } };
+}
+
+// Hydrate stats from encrypted Cloudflare one-time drop (#s=<id>.<key>) or static fragment (#d=...)
 async function decodeHashPayload() {
+  const sMatch = location.hash.match(/s=([a-f0-9]{32})\.([A-Za-z0-9_-]+)/);
+  if (sMatch) {
+    const dropId = sMatch[1];
+    const keyB64 = sMatch[2];
+    history.replaceState(null, '', location.pathname + location.search + '#1');
+    if (loadingWrap) {
+      const lt = document.getElementById('loading-title');
+      const ld = document.getElementById('loading-desc');
+      if (lt) lt.textContent = 'Decrypting your Antigravity Wrapped…';
+      if (ld) ld.textContent = 'Pulling encrypted one-time drop from agywrapped.yassinr.me. Only your device holds the key.';
+      loadingWrap.hidden = false;
+      stage.hidden = true;
+    }
+    try {
+      const origin = (location.hostname === 'agywrapped.yassinr.me' || location.hostname === 'antigravitywrapped.pages.dev')
+        ? ''
+        : 'https://agywrapped.yassinr.me';
+      const resp = await fetch(origin + '/api/drop/' + encodeURIComponent(dropId), { cache: 'no-store' });
+      if (!resp.ok) {
+        return { expiredDrop: true };
+      }
+      const payload = await resp.json();
+      const rawKey = b64uToBytes(keyB64);
+      const ivBytes = b64uToBytes(payload.iv);
+      const cipherBytes = b64uToBytes(payload.ciphertext);
+      const cryptoKey = await crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['decrypt']);
+      const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ivBytes }, cryptoKey, cipherBytes);
+      const ds = new DecompressionStream('deflate-raw');
+      const stream = new Blob([plainBuf]).stream().pipeThrough(ds);
+      const text = await new Response(stream).text();
+      return normalizeParsedStats(JSON.parse(text)) || { expiredDrop: true };
+    } catch {
+      return { expiredDrop: true };
+    } finally {
+      if (loadingWrap) loadingWrap.hidden = true;
+    }
+  }
+
   const m = location.hash.match(/d=([A-Za-z0-9_-]+)/);
   if (!m || typeof DecompressionStream === 'undefined') return null;
   try {
-    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padLen = (4 - (b64.length % 4)) % 4;
-    const bin = atob(b64 + '='.repeat(padLen));
-    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const bytes = b64uToBytes(m[1]);
     const ds = new DecompressionStream('deflate-raw');
     const stream = new Blob([bytes]).stream().pipeThrough(ds);
     const text = await new Response(stream).text();
-    const parsed = JSON.parse(text);
-    if (parsed && parsed.totals && parsed.activity && parsed.aura) {
-      if (Array.isArray(parsed.activity.dailyHeatmap)) {
-        parsed.activity.dailyHeatmap = parsed.activity.dailyHeatmap.map(d => Array.isArray(d) ? { date: d[0], prompts: d[1] } : d);
-      }
-      return { ...parsed, sourceStatus: { dataFound: true } };
-    }
+    return normalizeParsedStats(JSON.parse(text));
   } catch {
     return null;
   }
-  return null;
 }
 
 const DIAL = { x: 650, y: 660, r: 300 };
@@ -999,7 +1046,8 @@ async function renderCardPngCanvas() {
   if (!gl) return drawWrappedCardToCanvas(DATA, cur, redactNames);
   const wasDesktopWide = html.classList.contains('desktop-wide');
   const card = cards[cur];
-  const wasQuizLocked = card && card.classList.contains('quiz-locked');
+  if (!card) return null;
+  const wasQuizLocked = card.classList.contains('quiz-locked');
   if (wasQuizLocked) card.classList.remove('quiz-locked');
   stage.classList.add('exporting-png');
   let freeze = null;
@@ -1023,10 +1071,9 @@ async function renderCardPngCanvas() {
     const x = out.getContext('2d'), w0 = cv.width, h0 = cv.height;
     cv.width = 1080; cv.height = 1920; sA = sB = cur; paint(performance.now(), 1); x.drawImage(cv, 0, 0);
     cv.width = w0; cv.height = h0; dirty = true;
-    const font = cs => cs.fontStyle + ' ' + cs.fontWeight + ' expanded ' + cs.fontSize + ' ' + cs.fontFamily;
+    const font = cs => cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
     const applyCanvasFont = (cs) => {
       x.font = font(cs);
-      if ('fontStretch' in x) x.fontStretch = 'expanded';
     };
     const rg = document.createRange();
     for (const root of [document.getElementById('mark'), document.getElementById('site'), card]) {
@@ -1118,7 +1165,7 @@ function schedulePrewarm() {
       if (cur !== targetIdx || redactNames !== targetRedact || !DATA || elapsed < 2200) return;
       try {
         const canvas = await renderCardPngCanvas();
-        if (cur !== targetIdx || redactNames !== targetRedact) return;
+        if (!canvas || cur !== targetIdx || redactNames !== targetRedact) return;
         const fileName = 'antigravity-wrapped-' + DATA.year + '-' + pad(targetIdx + 1) + '.png';
         prewarmedShare = { key: targetIdx + ':' + targetRedact, file: canvasToPngFile(canvas, fileName) };
       } catch {}
@@ -1135,7 +1182,7 @@ document.querySelector('.nav.prev')?.addEventListener('click', () => { if (perfo
 document.querySelector('.nav.next')?.addEventListener('click', () => { if (performance.now() - downAt < 450) go(cur + 1); });
 
 document.getElementById('share')?.addEventListener('click', async () => {
-  if (!DATA) return;
+  if (!DATA || !cards[cur]) return;
   const key = cur + ':' + redactNames + ':' + summaryTheme;
   const fileName = 'antigravity-wrapped-' + DATA.year + '-' + pad(cur + 1) + '.png';
 
@@ -1153,6 +1200,7 @@ document.getElementById('share')?.addEventListener('click', async () => {
   }
 
   const out = await renderCardPngCanvas();
+  if (!out) return;
   const dataUrl = out.toDataURL('image/png');
   if (APP_MODE === 'desktop' && window.antigravityWrapped?.savePng) {
     const res = await window.antigravityWrapped.savePng({ dataUrl, defaultFileName: fileName });
@@ -1231,7 +1279,7 @@ async function renderFreshPhoneQr() {
     const cd = document.getElementById('qr-countdown');
     if (cd) {
       cd.innerHTML = leftSec > 0
-        ? 'One-time Wi-Fi QR · valid for <b>' + mm + ':' + ss + '</b> until scanned'
+        ? 'Encrypted one-time web QR · valid for <b>' + mm + ':' + ss + '</b> until scanned'
         : 'Session expired &amp; wiped.';
     }
     if (leftSec === 0) markQrUsed('expired');
@@ -1607,6 +1655,13 @@ addEventListener('keydown', e => {
 addEventListener('hashchange', async () => {
   if (APP_MODE === 'desktop') return;
   const fromHash = await decodeHashPayload();
+  if (fromHash && fromHash.expiredDrop) {
+    stage.hidden = true;
+    emptyWrap.hidden = false;
+    document.getElementById('empty-title').textContent = 'One-time QR link already opened or expired';
+    document.getElementById('empty-desc').textContent = 'This encrypted QR link burns after one scan (or when closed on the desktop app). Generate a fresh QR code in Antigravity Wrapped to view it again.';
+    return;
+  }
   if (fromHash) { DATA = fromHash; redactNames = Boolean(DATA.redactedProjects); cur = -1; renderStory(); }
   else if (/^#([1-9])$/.test(location.hash)) go(parseInt(location.hash.slice(1), 10) - 1);
 });
@@ -1618,12 +1673,19 @@ document.addEventListener('visibilitychange', () => { dirty = true; });
     await loadDesktopStats({ redactProjects: redactNames });
   } else {
     const hashStats = await decodeHashPayload();
-    if (hashStats) {
-      DATA = hashStats;
-      redactNames = Boolean(DATA.redactedProjects);
+    if (hashStats && hashStats.expiredDrop) {
+      stage.hidden = true;
+      emptyWrap.hidden = false;
+      document.getElementById('empty-title').textContent = 'One-time QR link already opened or expired';
+      document.getElementById('empty-desc').textContent = 'This encrypted QR link burns after one scan (or when closed on the desktop app). Generate a fresh QR code in Antigravity Wrapped to view it again.';
+    } else {
+      if (hashStats) {
+        DATA = hashStats;
+        redactNames = Boolean(DATA.redactedProjects);
+      }
+      renderStory();
+      document.fonts?.ready.then(() => { fitText(); countUp(cards[cur]); });
     }
-    renderStory();
-    document.fonts?.ready.then(() => { fitText(); countUp(cards[cur]); });
   }
   requestAnimationFrame(tick);
 })();

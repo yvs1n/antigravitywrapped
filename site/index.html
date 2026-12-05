@@ -35,10 +35,10 @@
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://agywrapped.yassinr.me/#site","name":"Antigravity Wrapped","alternateName":["Antigravity Code Wrapped","antigravity-wrapped"],"url":"https://agywrapped.yassinr.me/","inLanguage":"en","publisher":{"@id":"https://agywrapped.yassinr.me/#yassin"}},
 {"@type":"Person","@id":"https://agywrapped.yassinr.me/#yassin","name":"Yassin Ragab","url":"https://yassinr.me","sameAs":["https://github.com/yvs1n","https://yassinr.me"]},
-{"@type":"SoftwareApplication","@id":"https://agywrapped.yassinr.me/#app","name":"Antigravity Wrapped","url":"https://agywrapped.yassinr.me/","description":"A Spotify-Wrapped-style year in review for Antigravity, built locally from session metadata without reading prompts or code and exported as 9:16 story screenshots or shared via a one-time local Wi-Fi QR code.","applicationCategory":"DeveloperApplication","operatingSystem":"Windows, macOS, Linux","softwareVersion":"0.1.2","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://agywrapped.yassinr.me/og.png","screenshot":["https://agywrapped.yassinr.me/cards/1.png","https://agywrapped.yassinr.me/cards/2.png","https://agywrapped.yassinr.me/cards/3.png","https://agywrapped.yassinr.me/cards/4.png","https://agywrapped.yassinr.me/cards/5.png","https://agywrapped.yassinr.me/cards/6.png","https://agywrapped.yassinr.me/cards/7.png","https://agywrapped.yassinr.me/cards/8.png"],"downloadUrl":"https://github.com/yvs1n/antigravitywrapped/releases","installUrl":"https://github.com/yvs1n/antigravitywrapped","sameAs":"https://github.com/yvs1n/antigravitywrapped","license":"https://opensource.org/licenses/MIT","author":{"@id":"https://agywrapped.yassinr.me/#yassin"},"isBasedOn":"https://github.com/potakaaa/claude-wrapped","featureList":["Local-first metadata-only log parsing","Zero network telemetry","1080x1920 PNG screenshot card export","One-time single-scan Wi-Fi QR phone transfer","One-click project name redaction","Built-in Check for Updates release installer","Cross-platform Windows, macOS, and Linux desktop app"]},
+{"@type":"SoftwareApplication","@id":"https://agywrapped.yassinr.me/#app","name":"Antigravity Wrapped","url":"https://agywrapped.yassinr.me/","description":"A Spotify-Wrapped-style year in review for Antigravity, built locally from session metadata without reading prompts or code and exported as 9:16 story screenshots or shared via a one-time AES-256-GCM encrypted web QR code.","applicationCategory":"DeveloperApplication","operatingSystem":"Windows, macOS, Linux","softwareVersion":"0.1.3","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://agywrapped.yassinr.me/og.png","screenshot":["https://agywrapped.yassinr.me/cards/1.png","https://agywrapped.yassinr.me/cards/2.png","https://agywrapped.yassinr.me/cards/3.png","https://agywrapped.yassinr.me/cards/4.png","https://agywrapped.yassinr.me/cards/5.png","https://agywrapped.yassinr.me/cards/6.png","https://agywrapped.yassinr.me/cards/7.png","https://agywrapped.yassinr.me/cards/8.png"],"downloadUrl":"https://github.com/yvs1n/antigravitywrapped/releases","installUrl":"https://github.com/yvs1n/antigravitywrapped","sameAs":"https://github.com/yvs1n/antigravitywrapped","license":"https://opensource.org/licenses/MIT","author":{"@id":"https://agywrapped.yassinr.me/#yassin"},"isBasedOn":"https://github.com/potakaaa/claude-wrapped","featureList":["Local-first metadata-only log parsing","Zero readable data uploaded","1080x1920 PNG screenshot card export","AES-256-GCM encrypted one-time web QR phone transfer","One-click project name redaction","Built-in Check for Updates release installer","Cross-platform Windows, macOS, and Linux desktop app"]},
 {"@type":"FAQPage","@id":"https://agywrapped.yassinr.me/#faq","mainEntity":[
 {"@type":"Question","name":"What is Antigravity Wrapped?","acceptedAnswer":{"@type":"Answer","text":"A Spotify Wrapped style year in review for Antigravity. It turns your local session logs into eight 9:16 story cards — monthly cadence, tokens, cache hit rate, peak hour, subagent swarms, top workspaces, tools, and your coding aura."}},
-{"@type":"Question","name":"How do I get the cards onto my phone to post?","acceptedAnswer":{"@type":"Answer","text":"In the desktop app, click Send to phone. It spins up a temporary one-time local Wi-Fi QR code with embedded fonts that self-destructs after the first device opens it or when you close the dialog."}},
+{"@type":"Question","name":"How do I get the cards onto my phone to post?","acceptedAnswer":{"@type":"Answer","text":"In the desktop app, click Send to phone. It encrypts your metrics locally with AES-256-GCM, uploads only opaque ciphertext to a Cloudflare Durable Object, puts the decryption key solely inside the URL fragment of a QR code, and burns it immediately on the first phone scan or when you close the modal."}},
 {"@type":"Question","name":"Is my code or prompt text ever read or uploaded?","acceptedAnswer":{"@type":"Answer","text":"Never. The core parser ignores content, thinking, title, preview, and tool_calls[].args, and has zero network code. The desktop app blocks all outbound renderer requests."}},
 {"@type":"Question","name":"How do I hide private project names before posting?","acceptedAnswer":{"@type":"Answer","text":"Press Cmd/Ctrl + H (or View -> Hide Project Names) in the desktop app, or pass --redact to the CLI."}},
 {"@type":"Question","name":"Is it official?","acceptedAnswer":{"@type":"Answer","text":"No. Antigravity Wrapped is an independent open-source project by Yassin Ragab (yassinr.me), inspired by Claude Wrapped by Rald Helbiro (potakaaa, MIT). Not affiliated with Google."}}
@@ -203,7 +203,7 @@ footer::before{content:'';position:absolute;inset:0 0 auto;height:160px;backgrou
     <p class="pitch">Open the app, point it at your local Antigravity history, and get eight 9:16 story cards — activity heatmap, token cache savings, peak coding hour, subagent swarms, and top workspaces. Works offline for both Antigravity IDE and CLI users.</p>
     <div class="cta">
       <div class="cta-primary">
-        <a class="btn-dl" id="dl-hero" data-os-dl href="https://github.com/yvs1n/antigravitywrapped/releases/tag/v0.1.2">
+        <a class="btn-dl" id="dl-hero" data-os-dl href="https://github.com/yvs1n/antigravitywrapped/releases/tag/v0.1.3">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8m0 0l-3.5-3.5M8 10l3.5-3.5M2.5 13.5h11"/></svg>
           <span>Download desktop app</span>
           <small data-os-ext></small>
@@ -415,19 +415,19 @@ footer::before{content:'';position:absolute;inset:0 0 auto;height:160px;backgrou
         <span class="no" aria-hidden="true">01</span>
         <div>
           <h3>Desktop App (Windows, macOS &amp; Linux)</h3>
-          <p>Downloads your stats straight from <code>~/.gemini/antigravity</code> with zero terminal setup. Export 1080×1920 PNG screenshots, switch card themes, or hit <b>Send to phone</b> for a one-time Wi-Fi QR code (locks after one scan and expires when closed).</p>
+          <p>Downloads your stats straight from <code>~/.gemini/antigravity</code> with zero terminal setup. Export 1080×1920 PNG screenshots, switch card themes, or hit <b>Send to phone</b> for a one-time AES-256-GCM encrypted HTTPS QR code (burns on first scan or dialog close).</p>
         </div>
         <div class="dl-row">
-          <a class="btn-dl" id="dl-route" data-os-dl href="https://github.com/yvs1n/antigravitywrapped/releases/tag/v0.1.2">
+          <a class="btn-dl" id="dl-route" data-os-dl href="https://github.com/yvs1n/antigravitywrapped/releases/tag/v0.1.3">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8m0 0l-3.5-3.5M8 10l3.5-3.5M2.5 13.5h11"/></svg>
             <span>Download desktop app</span>
             <small data-os-ext></small>
           </a>
           <div class="dl-alts" aria-label="Other operating systems">
-            <a href="https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.2/Antigravity.Wrapped.Setup.0.1.2.exe">Windows (.exe)</a>
-            <a href="https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.2/Antigravity.Wrapped-0.1.2-arm64.dmg">macOS (.dmg)</a>
-            <a href="https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.2/Antigravity.Wrapped-0.1.2.AppImage">Linux (.AppImage)</a>
-            <a href="https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.2/antigravity-wrapped-desktop_0.1.2_amd64.deb">Ubuntu/Debian (.deb)</a>
+            <a href="https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.3/Antigravity.Wrapped.Setup.0.1.3.exe">Windows (.exe)</a>
+            <a href="https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.3/Antigravity.Wrapped-0.1.3-arm64.dmg">macOS (.dmg)</a>
+            <a href="https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.3/Antigravity.Wrapped-0.1.3.AppImage">Linux (.AppImage)</a>
+            <a href="https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.3/antigravity-wrapped-desktop_0.1.3_amd64.deb">Ubuntu/Debian (.deb)</a>
           </div>
         </div>
       </li>
@@ -466,8 +466,8 @@ footer::before{content:'';position:absolute;inset:0 0 auto;height:160px;backgrou
     <div class="qa">
       <details><summary>Does this work if I mostly use the Antigravity CLI instead of the IDE?</summary><p>Yes. As long as your sessions live under <code>~/.gemini/antigravity</code> (<code>brain/</code> transcripts and <code>conversation_summaries.db</code>), both the desktop app and <code>npx</code> pick them up automatically. If you keep data in a custom path, pick it via <b>Choose folder…</b> or <code>--data-dir</code>.</p></details>
       <details><summary>What does the terminal command actually output?</summary><p>Running <code>npx -y github:yvs1n/antigravitywrapped --html --open</code> writes a single offline HTML file containing all eight interactive WebGL2 cards and opens it in your browser. Running it without <code>--html</code> prints a compact plain-text summary in the terminal.</p></details>
-      <details><summary>How do I get the cards onto my phone?</summary><p>Hit <b>Send to phone</b> inside the desktop app. It generates a single one-time Wi-Fi QR code with embedded fonts — once your phone opens it (or when you close the dialog), that link stops working so nobody else can reuse it. Tap <b>Share</b> on your phone to open or hold-save the 1080×1920 PNG screenshot.</p></details>
-      <details><summary>Is my code or prompt history read or uploaded?</summary><p>No. The parser ignores <code>content</code>, <code>thinking</code>, <code>title</code>, <code>preview</code>, and <code>tool_calls[].args</code>, has zero network code, and the Electron renderer blocks outbound requests (the only network call is when you manually click <b>Check for Updates…</b> to check GitHub Releases + <code>SHA256SUMS.txt</code>).</p></details>
+      <details><summary>How do I get the cards onto my phone?</summary><p>Hit <b>Send to phone</b> inside the desktop app. It encrypts your metrics locally using AES-256-GCM, stores only opaque ciphertext temporarily inside a Cloudflare Durable Object, keeps the decryption key strictly inside the QR's <code>#s=</code> URL fragment (never sent to any server), and destroys the drop as soon as your phone opens it or you close the modal.</p></details>
+      <details><summary>Is my code or prompt history read or uploaded?</summary><p>Prompts, thinking traces, and source code are never read. The parser skips <code>content</code>, <code>thinking</code>, <code>title</code>, <code>preview</code>, and <code>tool_calls[].args</code>. When using <b>Send to phone</b>, only encrypted metadata leaves your machine with the decryption key kept in your QR code. The only other network request is if you manually click <b>Check for Updates…</b> to check GitHub Releases + <code>SHA256SUMS.txt</code>.</p></details>
       <details><summary>macOS says the downloaded app is damaged or unverified?</summary><p>Without an Apple Developer ID notarization cert, macOS flags browser-downloaded <code>.dmg</code> files with quarantine. Drag <b>Antigravity Wrapped.app</b> into <b>Applications</b> and run <code>xattr -cr "/Applications/Antigravity Wrapped.app"</code> in Terminal once, or use the <code>npx</code> browser deck.</p></details>
       <details><summary>Is it affiliated with Google?</summary><p>No. Independent MIT project by Yassin Ragab (yassinr.me), inspired by Claude Wrapped (@potakaaa, MIT) and nateherkai/claude-wrapped.</p></details>
     </div>
@@ -486,21 +486,21 @@ footer::before{content:'';position:absolute;inset:0 0 auto;height:160px;backgrou
 <script src="./silk.js"></script>
 <script>
 (() => {
-  const BASE = 'https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.2/';
+  const BASE = 'https://github.com/yvs1n/antigravitywrapped/releases/download/v0.1.3/';
   const ua = (navigator.userAgent || '').toLowerCase();
   const plat = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '').toLowerCase();
   const isMobile = /iphone|ipad|ipod|android/.test(ua);
   let target = null;
   if (!isMobile) {
     if (plat.includes('win') || ua.includes('windows')) {
-      target = { label: 'Download for Windows', ext: '.exe', url: BASE + 'Antigravity.Wrapped.Setup.0.1.2.exe' };
+      target = { label: 'Download for Windows', ext: '.exe', url: BASE + 'Antigravity.Wrapped.Setup.0.1.3.exe' };
     } else if (plat.includes('mac') || ua.includes('macintosh') || ua.includes('mac os')) {
-      target = { label: 'Download for macOS', ext: '.dmg', url: BASE + 'Antigravity.Wrapped-0.1.2-arm64.dmg' };
+      target = { label: 'Download for macOS', ext: '.dmg', url: BASE + 'Antigravity.Wrapped-0.1.3-arm64.dmg' };
     } else if (plat.includes('linux') || ua.includes('linux')) {
       const debDistro = /ubuntu|debian|mint|pop/.test(ua);
       target = debDistro
-        ? { label: 'Download for Linux', ext: '.deb', url: BASE + 'antigravity-wrapped-desktop_0.1.2_amd64.deb' }
-        : { label: 'Download for Linux', ext: '.AppImage', url: BASE + 'Antigravity.Wrapped-0.1.2.AppImage' };
+        ? { label: 'Download for Linux', ext: '.deb', url: BASE + 'antigravity-wrapped-desktop_0.1.3_amd64.deb' }
+        : { label: 'Download for Linux', ext: '.AppImage', url: BASE + 'Antigravity.Wrapped-0.1.3.AppImage' };
     }
   }
   if (target) {

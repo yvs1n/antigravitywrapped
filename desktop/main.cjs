@@ -1,15 +1,16 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require('electron');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const http = require('node:http');
 const https = require('node:https');
-const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const zlib = require('node:zlib');
 const QRCode = require('qrcode');
 
 const MAX_PNG_BYTES = 15 * 1024 * 1024;
 const PHONE_SHARE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const DROP_ORIGIN = process.env.WRAPPED_DROP_ORIGIN || 'https://agywrapped.yassinr.me';
+const ALLOWED_DROP_HOSTS = new Set(['agywrapped.yassinr.me', 'antigravitywrapped.pages.dev']);
 const GITHUB_RELEASES_URL = 'https://github.com/yvs1n/antigravitywrapped/releases/latest';
 const GITHUB_LATEST_API = 'https://api.github.com/repos/yvs1n/antigravitywrapped/releases/latest';
 const ALLOWED_UPDATE_HOSTS = new Set([
@@ -234,88 +235,120 @@ async function runUpdateCheck(win) {
 }
 let selectedDataDir = null;
 
-// Ephemeral single-use in-memory LAN server for phone QR transfer
-let phoneServer = null;
-let phoneTimer = null;
-let phonePayloadHtml = null;
-let phoneToken = null;
-let phoneRedeemed = false;
+// Ephemeral encrypted web one-time drop tracking (Cloudflare Worker + Durable Object)
+let activeDropId = null;
+let activeOwnerToken = null;
+let phonePollTimer = null;
+let phoneExpireTimer = null;
 let phoneShareOwnerWin = null;
-let embeddedFontCache = null;
 
-function getEmbeddedFontUris() {
-  if (embeddedFontCache) return embeddedFontCache;
-  const fontsDir = path.join(__dirname, 'renderer', 'fonts');
-  const readUri = (fileName) => {
-    const fullPath = path.join(fontsDir, fileName);
-    if (!fs.existsSync(fullPath)) return '';
-    return `data:font/woff2;base64,${fs.readFileSync(fullPath).toString('base64')}`;
-  };
-  const uris = {
-    googleSansFlex: readUri('google-sans-flex-latin.woff2'),
-    robotoFlex: readUri('roboto-flex-latin.woff2'),
-    googleSans: readUri('google-sans-latin.woff2'),
-  };
-  if (uris.googleSansFlex || uris.robotoFlex || uris.googleSans) {
-    embeddedFontCache = uris;
-  }
-  return uris;
+function dropHttpsRequest(method, reqPath, bodyObj = null, authToken = null) {
+  return new Promise((resolve, reject) => {
+    const targetUrl = new URL(reqPath, DROP_ORIGIN);
+    if (targetUrl.protocol !== 'https:' || !ALLOWED_DROP_HOSTS.has(targetUrl.hostname)) {
+      reject(new Error(`Blocked unexpected drop host: ${targetUrl.hostname}`));
+      return;
+    }
+    const payloadStr = bodyObj ? JSON.stringify(bodyObj) : null;
+    const headers = {
+      'User-Agent': `Antigravity-Wrapped/${app.getVersion()}`,
+      Accept: 'application/json',
+    };
+    if (payloadStr) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(payloadStr);
+    }
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+
+    const req = https.request(
+      targetUrl,
+      { method, headers, timeout: 15000 },
+      (res) => {
+        const chunks = [];
+        let total = 0;
+        res.on('data', (chunk) => {
+          total += chunk.length;
+          if (total > 256 * 1024) {
+            req.destroy(new Error('Drop response exceeded 256 KB'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try { json = text ? JSON.parse(text) : null; } catch {}
+          resolve({ status: res.statusCode || 0, json });
+        });
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error('Drop request timed out')));
+    req.on('error', reject);
+    if (payloadStr) req.write(payloadStr);
+    req.end();
+  });
 }
 
-function stopPhoneShareServer() {
-  if (phoneTimer) {
-    clearTimeout(phoneTimer);
-    phoneTimer = null;
+function clearPhoneShareTimers() {
+  if (phonePollTimer) {
+    clearInterval(phonePollTimer);
+    phonePollTimer = null;
   }
-  if (phoneServer) {
-    try { phoneServer.closeAllConnections?.(); } catch {}
-    try { phoneServer.close(); } catch {}
-    phoneServer = null;
+  if (phoneExpireTimer) {
+    clearTimeout(phoneExpireTimer);
+    phoneExpireTimer = null;
   }
-  phonePayloadHtml = null;
-  phoneToken = null;
-  phoneRedeemed = false;
+}
+
+async function stopPhoneShareDrop() {
+  clearPhoneShareTimers();
+  const idToDelete = activeDropId;
+  const tokenToDelete = activeOwnerToken;
+  activeDropId = null;
+  activeOwnerToken = null;
   phoneShareOwnerWin = null;
-}
-
-function getLanIpAddress() {
-  const nets = os.networkInterfaces();
-  const virtualRe = /vethernet|wsl|hyper-v|docker|vmware|virtualbox|vboxnet|tailscale|zerotier|tun\d|tap\d|utun|loopback|bridge/i;
-  const physicalWiFiRe = /wi-fi|wifi|wlan|en0|en1|eth\d|ethernet/i;
-  const ranked = [];
-
-  for (const [ifaceName, list] of Object.entries(nets)) {
-    for (const net of list || []) {
-      if (net.family !== 'IPv4' || net.internal) continue;
-      const addr = net.address;
-      const isPrivate =
-        addr.startsWith('192.168.') ||
-        addr.startsWith('10.') ||
-        /^172\.(1[6-9]|2\d|3[01])\./.test(addr);
-      if (!isPrivate) continue;
-      let score = 0;
-      if (!virtualRe.test(ifaceName)) score += 100;
-      if (physicalWiFiRe.test(ifaceName)) score += 50;
-      if (addr.startsWith('192.168.')) score += 30;
-      else if (addr.startsWith('10.')) score += 20;
-      else score += 5;
-      ranked.push({ addr, score });
+  if (idToDelete && tokenToDelete) {
+    try {
+      await dropHttpsRequest('DELETE', `/api/drop/${idToDelete}`, null, tokenToDelete);
+    } catch {
+      // Best-effort remote cleanup; DO alarm expires it cleanly too
     }
   }
-  ranked.sort((a, b) => b.score - a.score);
-  return ranked[0]?.addr || '127.0.0.1';
 }
 
-function sanitizeStatsForExport(stats, redact) {
+function toBase64Url(buf) {
+  return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function buildCompactSharePayload(stats, redact) {
   return {
-    ...stats,
-    redactedProjects: redact,
-    topProjects: redact
-      ? (stats.topProjects || []).map((p, idx) => ({
-          ...p,
-          name: `Project ${String.fromCharCode(65 + (idx % 26))}`,
-        }))
-      : stats.topProjects,
+    schemaVersion: stats.schemaVersion,
+    year: stats.year,
+    timeZone: stats.timeZone,
+    redactedProjects: Boolean(redact),
+    totals: stats.totals,
+    topProjects: (stats.topProjects || []).slice(0, 5).map((p, idx) => ({
+      name: redact ? `Project ${String.fromCharCode(65 + (idx % 26))}` : p.name,
+      sessions: p.sessions,
+      tokens: p.tokens,
+    })),
+    topTools: (stats.topTools || []).slice(0, 4),
+    toolCategories: (stats.toolCategories || []).slice(0, 4),
+    activity: {
+      activeDays: stats.activity.activeDays,
+      longestStreak: stats.activity.longestStreak,
+      peakHour: stats.activity.peakHour,
+      peakWeekday: stats.activity.peakWeekday,
+      busiestDay: stats.activity.busiestDay,
+      hourlyPrompts: stats.activity.hourlyPrompts,
+      weekdayPrompts: stats.activity.weekdayPrompts || [],
+      monthly: stats.activity.monthly || [],
+      dailyHeatmap: (stats.activity.dailyHeatmap || []).map((d) => [d.date, d.prompts]),
+    },
+    marathon: stats.marathon,
+    aura: stats.aura,
   };
 }
 
@@ -420,9 +453,8 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('wrapped:startPhoneShare', async (event, payload = {}) => {
-    stopPhoneShareServer();
+    await stopPhoneShareDrop();
     const core = await loadCoreEngine();
-    const ui = await loadUiTemplate();
 
     const stats = payload.stats;
     if (!stats || typeof stats !== 'object') {
@@ -431,98 +463,81 @@ app.whenReady().then(() => {
     core.assertNoSensitiveFields(stats);
 
     const redact = Boolean(payload.redactProjects);
-    const sanitizedForPhone = sanitizeStatsForExport(stats, redact);
-    const fontDataUris = getEmbeddedFontUris();
+    const compact = buildCompactSharePayload(stats, redact);
+    const deflated = zlib.deflateRawSync(Buffer.from(JSON.stringify(compact), 'utf8'));
 
-    phonePayloadHtml = ui.renderWrappedHtml(sanitizedForPhone, {
-      mode: 'standalone',
-      allowGoogleFonts: false,
-      fontDataUris,
-      title: `Antigravity Wrapped · ${sanitizedForPhone.year}`,
+    // Zero-knowledge AES-256-GCM encryption: keyBytes NEVER leaves the client QR fragment (#s=id.key)
+    const dropId = crypto.randomBytes(16).toString('hex');
+    const ownerToken = toBase64Url(crypto.randomBytes(24));
+    const keyBytes = crypto.randomBytes(32);
+    const ivBytes = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', keyBytes, ivBytes);
+    const encrypted = Buffer.concat([cipher.update(deflated), cipher.final(), cipher.getAuthTag()]);
+
+    const res = await dropHttpsRequest('POST', '/api/drop', {
+      id: dropId,
+      ownerToken,
+      ciphertext: toBase64Url(encrypted),
+      iv: toBase64Url(ivBytes),
     });
-    phoneToken = crypto.randomBytes(8).toString('hex');
-    phoneRedeemed = false;
+    if (res.status < 200 || res.status >= 300 || !res.json?.ok) {
+      throw new Error(res.json?.error || `Could not create one-time web link (HTTP ${res.status})`);
+    }
+
+    activeDropId = dropId;
+    activeOwnerToken = ownerToken;
     phoneShareOwnerWin = BrowserWindow.fromWebContents(event.sender) || null;
+    const expiresAtMs = res.json.expiresAtMs || Date.now() + PHONE_SHARE_TTL_MS;
 
-    const expiredHtml = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR Code Expired</title><style>body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#080a0f;color:#f5f8fd;font-family:system-ui,-apple-system,sans-serif;text-align:center}div{max-width:360px;padding:28px;border-radius:18px;background:#0e1118;border:1px solid rgba(255,255,255,.16)}h1{font-size:20px;margin:0 0 10px;font-weight:500}p{font-size:14px;line-height:1.5;color:rgba(245,248,253,.72);margin:0}</style></head><body><div><h1>One-time link expired</h1><p>This QR code was already opened or closed on the desktop app. Generate a fresh QR code in Antigravity Wrapped to open on another device.</p></div></body></html>`;
-
-    await new Promise((resolve, reject) => {
-      phoneServer = http.createServer((req, res) => {
-        const reqPath = req.url ? req.url.split('?')[0] : '';
-        const expectedPath = `/s/${phoneToken}`;
-
-        if (req.method === 'HEAD' && reqPath === expectedPath) {
-          res.writeHead(!phoneRedeemed && phonePayloadHtml ? 204 : 410, {
-            'Cache-Control': 'no-store, max-age=0',
-          });
-          res.end();
-          return;
-        }
-
-        if (req.method === 'GET' && reqPath === expectedPath && !phoneRedeemed && phonePayloadHtml) {
-          const htmlToServe = phonePayloadHtml;
-          phoneRedeemed = true;
-          phonePayloadHtml = null;
-
-          res.writeHead(200, {
-            'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
-            Pragma: 'no-cache',
-          });
-          res.end(htmlToServe);
-
-          if (phoneShareOwnerWin && !phoneShareOwnerWin.isDestroyed()) {
-            phoneShareOwnerWin.webContents.send('wrapped:phoneShareEvent', {
-              status: 'opened',
-              openedAtMs: Date.now(),
-            });
-          }
-          return;
-        }
-
-        if (reqPath === expectedPath) {
-          res.writeHead(410, {
-            'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-store, max-age=0',
-          });
-          res.end(expiredHtml);
-          return;
-        }
-
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('Not found or expired');
-      });
-      phoneServer.on('error', reject);
-      phoneServer.listen(0, '0.0.0.0', resolve);
-    });
-
-    const address = phoneServer.address();
-    const port = typeof address === 'object' && address ? address.port : 0;
-    const lanIp = getLanIpAddress();
-    const lanUrl = `http://${lanIp}:${port}/s/${phoneToken}`;
-    const qrSvg = await QRCode.toString(lanUrl, {
+    const webUrl = `${DROP_ORIGIN.replace(/\/$/, '')}/demo.html#s=${dropId}.${toBase64Url(keyBytes)}`;
+    const qrSvg = await QRCode.toString(webUrl, {
       type: 'svg',
       margin: 3,
       color: { dark: '#080a0f', light: '#ffffff' },
     });
-    const expiresAtMs = Date.now() + PHONE_SHARE_TTL_MS;
-    phoneTimer = setTimeout(() => {
+
+    phonePollTimer = setInterval(async () => {
+      if (!activeDropId || !activeOwnerToken) return;
+      const curId = activeDropId;
+      const curOwner = activeOwnerToken;
+      try {
+        const st = await dropHttpsRequest('GET', `/api/drop/${curId}/status`, null, curOwner);
+        const status = st.json?.status;
+        if (status === 'opened' || status === 'expired' || status === 'deleted') {
+          const owner = phoneShareOwnerWin;
+          clearPhoneShareTimers();
+          activeDropId = null;
+          activeOwnerToken = null;
+          phoneShareOwnerWin = null;
+          if (owner && !owner.isDestroyed()) {
+            owner.webContents.send('wrapped:phoneShareEvent', {
+              status: status === 'opened' ? 'opened' : 'expired',
+              openedAtMs: Date.now(),
+            });
+          }
+        }
+      } catch {
+        // Ignore transient network hiccups during polling
+      }
+    }, 2000);
+
+    phoneExpireTimer = setTimeout(async () => {
       const owner = phoneShareOwnerWin;
-      stopPhoneShareServer();
+      await stopPhoneShareDrop();
       if (owner && !owner.isDestroyed()) {
         owner.webContents.send('wrapped:phoneShareEvent', { status: 'expired' });
       }
     }, PHONE_SHARE_TTL_MS);
 
     return {
-      url: lanUrl,
+      url: 'https://agywrapped.yassinr.me (AES-256-GCM · one-time QR)',
       qrSvg,
       expiresAtMs,
     };
   });
 
-  ipcMain.handle('wrapped:stopPhoneShare', () => {
-    stopPhoneShareServer();
+  ipcMain.handle('wrapped:stopPhoneShare', async () => {
+    await stopPhoneShareDrop();
     return { stopped: true };
   });
 
@@ -645,8 +660,12 @@ app.whenReady().then(() => {
   }
 });
 
+app.on('before-quit', () => {
+  stopPhoneShareDrop();
+});
+
 app.on('window-all-closed', () => {
-  stopPhoneShareServer();
+  stopPhoneShareDrop();
   if (process.platform !== 'darwin') {
     app.quit();
   }

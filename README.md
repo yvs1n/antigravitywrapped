@@ -30,7 +30,7 @@
 - **8 Story Cards (`1080×1920`):** Intro, Cadence & 12-Month Heatmap, Token Universe & Cache Breakdown, Peak Hour Quiz & 24-Hour Orbit Dial, Top Workspaces, Lead Tools, Coding Aura & Subagent Swarms, and Switchable Summary Poster.
 - **100% Local & Metadata-Only:** Reads only timestamps, token counts, tool names, and folder basenames from `~/.gemini/antigravity`. Prompt text, thinking traces, tool arguments, and source code are never read.
 - **Built-in Release Updater:** Desktop menu & setup bar include **Check for Updates…** to verify SHA-256 checksums and install new GitHub releases cleanly.
-- **One-Time Wi-Fi QR Phone Transfer:** Share straight to your phone over your local Wi-Fi network with embedded fonts; the QR link invalidates after the first device opens it or as soon as you close the dialog.
+- **Encrypted One-Time Web QR Phone Transfer:** Share straight to your phone over HTTPS via a Cloudflare Worker + Durable Object (`worker/`); metrics are encrypted locally with AES-256-GCM (the key never leaves the URL `#s=` fragment), and the drop self-destructs on first read or dialog close.
 - **Privacy Toggle (`Hide Names` / `--redact`):** Anonymize project folder names into `Project A`, `Project B`, … before exporting `1080×1920` PNG cards.
 - **Cross-Platform Desktop App + Offline HTML Export:** Sandboxed Electron app with outbound network blocked, optional ambient soundtrack toggle, and standalone single-file HTML export mode.
 
@@ -66,8 +66,8 @@ Download prebuilt installers (`.exe`, `.dmg`, `.AppImage`, `.deb`) + `SHA256SUMS
 To cut a new GitHub Release automatically via GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)):
 
 ```bash
-git tag v0.1.2
-git push origin v0.1.2
+git tag v0.1.3
+git push origin v0.1.3
 ```
 
 You can also run **Release Desktop Installers** manually from the **Actions** tab (`workflow_dispatch` with your tag version).

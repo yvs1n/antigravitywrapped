@@ -64,15 +64,19 @@ test('desktop macOS build configures afterPack ad-hoc signing and entitlements',
   assert.ok(fs.existsSync(path.join(ROOT, 'desktop', 'entitlements.mac.plist')));
 });
 
-test('desktop built-in updater pins GitHub hosts and verifies SHA256SUMS', () => {
+test('desktop built-in updater and encrypted drop pin Cloudflare/GitHub hosts', () => {
   const preload = fs.readFileSync(path.join(ROOT, 'desktop', 'preload.cjs'), 'utf8');
   const main = fs.readFileSync(path.join(ROOT, 'desktop', 'main.cjs'), 'utf8');
+  const ui = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'deck-template.mjs'), 'utf8');
+  const worker = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.ts'), 'utf8');
   assert.ok(preload.includes('checkForUpdates'));
   assert.ok(preload.includes('onPhoneShareEvent'));
   assert.ok(main.includes('wrapped:checkForUpdates'));
-  assert.ok(main.includes('phoneRedeemed'));
-  assert.ok(main.includes('getEmbeddedFontUris'));
+  assert.ok(main.includes('aes-256-gcm'));
+  assert.ok(main.includes('ALLOWED_DROP_HOSTS'));
   assert.ok(main.includes('ALLOWED_UPDATE_HOSTS'));
   assert.ok(main.includes('SHA256SUMS.TXT'));
   assert.ok(main.includes('Check for Updates'));
+  assert.ok(ui.includes('AES-GCM'));
+  assert.ok(worker.includes('OneTimeDropDO'));
 });

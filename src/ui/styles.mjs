@@ -6,31 +6,32 @@
  * @param {{
  *   allowGoogleFonts?: boolean,
  *   localFonts?: boolean,
+ *   fontBaseUrl?: string,
  *   fontDataUris?: { googleSansFlex?: string, robotoFlex?: string, googleSans?: string }
  * }} [options]
  * @returns {string}
  */
 export function buildDeckStyles(options = {}) {
   const fdu = options.fontDataUris || null;
-  const gsfSrc = fdu?.googleSansFlex || (options.localFonts ? './fonts/google-sans-flex-latin.woff2' : '');
-  const rfSrc = fdu?.robotoFlex || (options.localFonts ? './fonts/roboto-flex-latin.woff2' : '');
-  const gsSrc = fdu?.googleSans || (options.localFonts ? './fonts/google-sans-latin.woff2' : '');
+  const base = options.fontBaseUrl || (options.localFonts ? './fonts/' : '');
+  const gsfSrc = fdu?.googleSansFlex || (base ? `${base}google-sans-flex-latin.woff2` : '');
+  const rfSrc = fdu?.robotoFlex || (base ? `${base}roboto-flex-latin.woff2` : '');
+  const gsSrc = fdu?.googleSans || (base ? `${base}google-sans-latin.woff2` : '');
 
-  const localFontFaces = (gsfSrc || rfSrc || gsSrc)
+  const hasLocalFonts = Boolean(gsfSrc || rfSrc || gsSrc);
+  const localFontFaces = hasLocalFonts
     ? `
 ${gsfSrc ? `@font-face {
-  font-family: 'Google Sans Flex';
+  font-family: 'Google Sans Flex Wide';
   font-style: normal;
   font-weight: 100 900;
-  font-stretch: 50% 150%;
   font-display: block;
   src: url('${gsfSrc}') format('woff2');
 }` : ''}
 ${rfSrc ? `@font-face {
-  font-family: 'Roboto Flex';
+  font-family: 'Roboto Flex Wide';
   font-style: normal;
   font-weight: 100 900;
-  font-stretch: 50% 150%;
   font-display: block;
   src: url('${rfSrc}') format('woff2');
 }` : ''}
@@ -45,9 +46,11 @@ ${gsSrc ? `@font-face {
     : '';
 
   const fontStack =
-    options.allowGoogleFonts || options.localFonts || Boolean(fdu)
-      ? "'Google Sans Flex', 'Google Sans', 'Roboto Flex', system-ui, -apple-system, sans-serif"
-      : "'Google Sans Flex', 'Google Sans', 'Roboto Flex', 'Segoe UI Variable Display', 'SF Pro Display', system-ui, -apple-system, sans-serif";
+    hasLocalFonts
+      ? "'Google Sans Flex Wide', 'Roboto Flex Wide', 'Google Sans Flex', 'Google Sans', 'Roboto Flex', system-ui, -apple-system, sans-serif"
+      : options.allowGoogleFonts
+        ? "'Google Sans Flex', 'Google Sans', 'Roboto Flex', system-ui, -apple-system, sans-serif"
+        : "'Google Sans Flex', 'Google Sans', 'Roboto Flex', 'Segoe UI Variable Display', 'SF Pro Display', system-ui, -apple-system, sans-serif";
 
   return `
 ${localFontFaces}

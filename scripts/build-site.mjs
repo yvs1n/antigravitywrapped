@@ -124,6 +124,7 @@ const SYNTHETIC_DEMO_STATS = {
 const demoHtml = renderWrappedHtml(SYNTHETIC_DEMO_STATS, {
   mode: 'demo',
   allowGoogleFonts: true,
+  fontBaseUrl: './assets/',
   title: 'Antigravity Wrapped · Interactive Demo',
 });
 
