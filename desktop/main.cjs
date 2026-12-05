@@ -9,6 +9,11 @@ const QRCode = require('qrcode');
 
 const MAX_PNG_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 120 * 1024 * 1024;
+
+app.setName('Antigravity Wrapped');
+if (process.platform === 'win32') {
+  app.setAppUserModelId('dev.antigravity.wrapped');
+}
 const PHONE_SHARE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const DROP_ORIGIN = process.env.WRAPPED_DROP_ORIGIN || 'https://agywrapped.yassinr.me';
 const ALLOWED_DROP_HOSTS = new Set(['agywrapped.yassinr.me', 'antigravitywrapped.pages.dev']);

@@ -1524,8 +1524,9 @@ function pickStoryRecorderSpec(withAudio) {
   const candidates = withAudio
     ? (isSafari
         ? [
+            { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
             { mime: 'video/mp4', ext: 'mp4' },
-            { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
             { mime: 'video/webm', ext: 'webm' },
           ]
         : [
@@ -1583,15 +1584,17 @@ async function pickWebCodecsVideoConfig(width, height, bitrate) {
 }
 
 async function fetchPreencodedStoryAudio() {
-  try {
-    const resp = await fetch('./assets/story-audio.json', { cache: 'force-cache' });
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    if (!data || !Array.isArray(data.frames) || !data.descriptionB64) return null;
-    return data;
-  } catch {
-    return null;
+  for (const url of ['./assets/story-audio.json', '/assets/story-audio.json']) {
+    try {
+      const resp = await fetch(url, { cache: 'default' });
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      if (data && Array.isArray(data.frames) && data.frames.length > 0 && data.descriptionB64) {
+        return data;
+      }
+    } catch {}
   }
+  return null;
 }
 
 function b64StdToBytes(str) {
@@ -1674,25 +1677,48 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
     }
   };
 
+  const FPS = 30;
+  const SLIDE_MS = 4000;
+  const TRANS_MS = 560;
+  const EXIT_MS = 260;
+  const wantSound = !forceVideoOnly && Boolean(document.getElementById('chk-story-sound')?.checked);
+
+  // Unlock a fallback AudioContext synchronously inside the user tap BEFORE any await (needed for iOS Safari MediaRecorder fallback)
+  let unlockedMediaAudioCtx = null;
+  if (wantSound) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx && typeof MediaStreamAudioDestinationNode !== 'undefined') {
+      try {
+        unlockedMediaAudioCtx = new Ctx();
+        if (unlockedMediaAudioCtx.state === 'suspended') unlockedMediaAudioCtx.resume().catch(() => {});
+        const sil = unlockedMediaAudioCtx.createBuffer(1, 1, unlockedMediaAudioCtx.sampleRate);
+        const sSrc = unlockedMediaAudioCtx.createBufferSource();
+        sSrc.buffer = sil;
+        sSrc.connect(unlockedMediaAudioCtx.destination);
+        sSrc.start(0);
+      } catch {
+        try { unlockedMediaAudioCtx?.close?.(); } catch {}
+        unlockedMediaAudioCtx = null;
+      }
+    }
+  }
+
   try {
     slides = await captureAnimatedSlideSpecs(recW, recH);
   } catch (err) {
+    try { unlockedMediaAudioCtx?.close?.(); } catch {}
     finishCleanup();
     if (statusEl) statusEl.textContent = 'Could not capture slides: ' + (err?.message || err);
     return;
   }
   if (canceled || !slides.length) {
+    try { unlockedMediaAudioCtx?.close?.(); } catch {}
     finishCleanup();
     return;
   }
 
-  const FPS = 30;
-  const SLIDE_MS = 4000;
-  const TRANS_MS = 560;
-  const EXIT_MS = 260;
   const TOTAL_MS = slides.length * SLIDE_MS;
   const TOTAL_FRAMES = Math.round((TOTAL_MS / 1000) * FPS);
-  const wantSound = !forceVideoOnly && Boolean(document.getElementById('chk-story-sound')?.checked);
   const rCtx = previewCanvas.getContext('2d');
 
   const finalizeVideoBlob = (blob, cleanMime, isWebm, usedAudio) => {
@@ -1723,7 +1749,7 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
     if (actionsLive) actionsLive.hidden = true;
     if (actionsDone) actionsDone.hidden = false;
     const mb = (storyVideoBlob.size / (1024 * 1024)).toFixed(1);
-    if (statusEl) statusEl.textContent = 'Ready · ' + Math.round(TOTAL_MS / 1000) + 's ' + (isWebm ? 'WebM' : 'MP4') + (usedAudio ? ' + audio' : '') + ' · ' + mb + ' MB';
+    if (statusEl) statusEl.textContent = 'Ready · ' + Math.round(TOTAL_MS / 1000) + 's ' + (isWebm ? 'WebM' : 'MP4') + (usedAudio ? ' + audio' : (wantSound ? ' (no audio)' : '')) + ' · ' + mb + ' MB';
   };
 
   storyExporting = true;
@@ -1847,50 +1873,8 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
   };
 
 async function gatherMuxerAudioChunks(slideCount, slideMs, totalMs) {
-  // Path A: Native OfflineAudioContext + AudioEncoder AAC-LC (Desktop Electron, Chrome, Android)
-  try {
-    const aacRes = await renderOfflineAacBuffer(slideCount, slideMs);
-    if (aacRes?.buffer) {
-      const chunks = [];
-      let aErr = null;
-      const aEnc = new AudioEncoder({
-        output: (chunk, meta) => {
-          const bytes = new Uint8Array(chunk.byteLength);
-          chunk.copyTo(bytes);
-          chunks.push({ bytes, tsUs: chunk.timestamp, durUs: chunk.duration || Math.round((1024 / aacRes.sampleRate) * 1e6), meta });
-        },
-        error: (e) => { aErr = e || new Error('AudioEncoder failed'); },
-      });
-      aEnc.configure({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate: aacRes.sampleRate, bitrate: 128_000 });
-      const ch0 = aacRes.buffer.getChannelData(0), ch1 = aacRes.buffer.getChannelData(1);
-      const chunkFrames = 1024;
-      for (let off = 0; off < aacRes.buffer.length; off += chunkFrames) {
-        if (aErr) break;
-        const nFrames = Math.min(chunkFrames, aacRes.buffer.length - off);
-        const planar = new Float32Array(nFrames * 2);
-        planar.set(ch0.subarray(off, off + nFrames), 0);
-        planar.set(ch1.subarray(off, off + nFrames), nFrames);
-        const ad = new AudioData({
-          format: 'f32-planar',
-          sampleRate: aacRes.sampleRate,
-          numberOfFrames: nFrames,
-          numberOfChannels: 2,
-          timestamp: Math.round((off / aacRes.sampleRate) * 1_000_000),
-          data: planar,
-        });
-        aEnc.encode(ad);
-        ad.close();
-      }
-      await aEnc.flush();
-      aEnc.close();
-      if (!aErr && chunks.length > 0) {
-        return { sampleRate: aacRes.sampleRate, numberOfChannels: 2, chunks };
-      }
-    }
-  } catch {}
-
-  // Path B: Pre-encoded 44.1kHz stereo AAC-LC fallback for iPhone/iPad Safari (whose WebKit lacks mp4a.40.2 AudioEncoder)
-  if (APP_MODE === 'demo') {
+  const tryPreencodedAudio = async () => {
+    if (APP_MODE !== 'demo') return null;
     const preAudio = await fetchPreencodedStoryAudio();
     if (preAudio?.frames?.length && preAudio.descriptionB64) {
       const descBytes = b64StdToBytes(preAudio.descriptionB64);
@@ -1899,7 +1883,7 @@ async function gatherMuxerAudioChunks(slideCount, slideMs, totalMs) {
       const chunks = [];
       let curUs = 0;
       const maxUs = totalMs * 1000;
-      for (let fi = 0; fi < preAudio.frames.length && curUs < maxUs; fi++) {
+      for (let fi = 0; fi < preAudio.frames.length && (curUs + preAudio.frames[fi][0]) <= maxUs + 5000; fi++) {
         const [durUs, frameB64] = preAudio.frames[fi];
         chunks.push({
           bytes: b64StdToBytes(frameB64),
@@ -1911,11 +1895,62 @@ async function gatherMuxerAudioChunks(slideCount, slideMs, totalMs) {
       }
       if (chunks.length > 0) return { sampleRate, numberOfChannels, chunks };
     }
+    return null;
+  };
+
+  const tryWebCodecsAudio = async () => {
+    try {
+      const aacRes = await renderOfflineAacBuffer(slideCount, slideMs);
+      if (aacRes?.buffer) {
+        const chunks = [];
+        let aErr = null;
+        const aEnc = new AudioEncoder({
+          output: (chunk, meta) => {
+            const bytes = new Uint8Array(chunk.byteLength);
+            chunk.copyTo(bytes);
+            chunks.push({ bytes, tsUs: chunk.timestamp, durUs: chunk.duration || Math.round((1024 / aacRes.sampleRate) * 1e6), meta });
+          },
+          error: (e) => { aErr = e || new Error('AudioEncoder failed'); },
+        });
+        aEnc.configure({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate: aacRes.sampleRate, bitrate: 128_000 });
+        const ch0 = aacRes.buffer.getChannelData(0), ch1 = aacRes.buffer.getChannelData(1);
+        const chunkFrames = 1024;
+        for (let off = 0; off < aacRes.buffer.length; off += chunkFrames) {
+          if (aErr) break;
+          const nFrames = Math.min(chunkFrames, aacRes.buffer.length - off);
+          const planar = new Float32Array(nFrames * 2);
+          planar.set(ch0.subarray(off, off + nFrames), 0);
+          planar.set(ch1.subarray(off, off + nFrames), nFrames);
+          const ad = new AudioData({
+            format: 'f32-planar',
+            sampleRate: aacRes.sampleRate,
+            numberOfFrames: nFrames,
+            numberOfChannels: 2,
+            timestamp: Math.round((off / aacRes.sampleRate) * 1_000_000),
+            data: planar,
+          });
+          aEnc.encode(ad);
+          ad.close();
+        }
+        await aEnc.flush();
+        aEnc.close();
+        const minExpectedChunks = Math.floor((totalMs / 1000) * 35);
+        if (!aErr && chunks.length >= minExpectedChunks && chunks[0]?.meta?.decoderConfig?.description?.byteLength) {
+          return { sampleRate: aacRes.sampleRate, numberOfChannels: 2, chunks };
+        }
+      }
+    } catch {}
+    return null;
+  };
+
+  // On web demo/mobile QR, prefer pre-verified 44.1kHz AAC asset first to bypass unreliable mobile WebKit AudioEncoder implementations
+  if (APP_MODE === 'demo') {
+    return (await tryPreencodedAudio()) || (await tryWebCodecsAudio());
   }
-  return null;
+  return (await tryWebCodecsAudio()) || (await tryPreencodedAudio());
 }
 
-  // Primary path: WebCodecs constant-30fps H.264 MP4 with 1s IDR keyframes & isolated AAC audio (Instagram/iOS-grade!)
+  // Primary path: WebCodecs constant-30fps H.264 MP4 with 1s IDR keyframes & interleaved AAC audio (Instagram/iOS-grade!)
   const wcVideoCfg = await pickWebCodecsVideoConfig(recW, recH, isTouchMobile ? 2_800_000 : 5_500_000);
   if (wcVideoCfg && !canceled) {
     let vEnc = null;
@@ -1937,12 +1972,8 @@ async function gatherMuxerAudioChunks(slideCount, slideMs, totalMs) {
       });
       vEnc.configure(wcVideoCfg);
 
-      if (hasWcAudio) {
-        for (const ac of audioTrackData.chunks) {
-          muxer.addAudioChunkRaw(ac.bytes, 'key', ac.tsUs, ac.durUs, ac.meta);
-        }
-      }
-
+      let audioIdx = 0;
+      const audioChunks = hasWcAudio ? audioTrackData.chunks : [];
       for (let f = 0; f < TOTAL_FRAMES; f++) {
         if (canceled || encErr) break;
         const tMs = (f / FPS) * 1000;
@@ -1952,13 +1983,22 @@ async function gatherMuxerAudioChunks(slideCount, slideMs, totalMs) {
         const vf = new VideoFrame(previewCanvas, { timestamp: tsUs, duration: durUs });
         vEnc.encode(vf, { keyFrame: f % FPS === 0 });
         vf.close();
+        while (audioIdx < audioChunks.length && audioChunks[audioIdx].tsUs <= tsUs) {
+          const ac = audioChunks[audioIdx++];
+          muxer.addAudioChunkRaw(ac.bytes, 'key', ac.tsUs, ac.durUs, ac.meta);
+        }
         if (vEnc.encodeQueueSize > 8 || f % 4 === 0) {
           await new Promise(r => setTimeout(r, 0));
         }
       }
+      while (audioIdx < audioChunks.length) {
+        const ac = audioChunks[audioIdx++];
+        muxer.addAudioChunkRaw(ac.bytes, 'key', ac.tsUs, ac.durUs, ac.meta);
+      }
       if (encErr) throw encErr;
       if (canceled) {
         try { vEnc.close(); } catch {}
+        try { unlockedMediaAudioCtx?.close?.(); } catch {}
         finishCleanup();
         storyRecStopFn = null;
         return;
@@ -1967,6 +2007,7 @@ async function gatherMuxerAudioChunks(slideCount, slideMs, totalMs) {
       vEnc.close();
       vEnc = null;
       muxer.finalize();
+      try { unlockedMediaAudioCtx?.close?.(); } catch {}
       finishCleanup();
       storyRecStopFn = null;
       finalizeVideoBlob(new Blob([muxer.target.buffer], { type: 'video/mp4' }), 'video/mp4', false, hasWcAudio);
@@ -1979,14 +2020,16 @@ async function gatherMuxerAudioChunks(slideCount, slideMs, totalMs) {
 
   // Fallback path: DOM-attached MediaRecorder (for browsers without WebCodecs H.264)
   if (typeof MediaRecorder === 'undefined' || typeof previewCanvas.captureStream !== 'function') {
+    try { unlockedMediaAudioCtx?.close?.(); } catch {}
     finishCleanup();
     storyRecStopFn = null;
     if (statusEl) statusEl.textContent = 'Video recording is not supported in this browser. Use "This card only (PNG)" instead.';
     return;
   }
 
-  let audioSetup = wantSound ? buildOfflineStoryAudio(slides.length, SLIDE_MS) : null;
+  let audioSetup = wantSound ? buildOfflineStoryAudio(slides.length, SLIDE_MS, unlockedMediaAudioCtx) : null;
   if (audioSetup) audioCleanup = audioSetup.cleanup;
+  else { try { unlockedMediaAudioCtx?.close?.(); } catch {} }
 
   const videoStream = previewCanvas.captureStream(30);
   const videoTrack = videoStream.getVideoTracks()[0] || null;
@@ -2306,7 +2349,7 @@ const AMBIENT_MODES = [
 ];
 const MOTIF_PATTERN = [0, 1, 2, 3, 2, 1, 3, 4];
 let audioCtx = null, masterGain = null, echoBus = null, padOscs = [], arpTimer = null, soundOn = false;
-let liveAudioUrl = null, liveAudioBakePromise = null;
+let liveAudioUrl = null, liveAudioBakePromise = null, liveAudioBuffer = null;
 
 function createAmbientGraph(ctx, destNode) {
   // Smooth soft-clipper wave shaper prevents peaks from harsh clipping without pumping
@@ -2456,6 +2499,7 @@ function prebakeLiveSoundtrack() {
       const offCtx = new OffCtx(2, Math.ceil(32 * sr), sr);
       scheduleStorySoundGraph(offCtx, offCtx.destination, 8, 4000, true);
       const buf = await offCtx.startRendering();
+      liveAudioBuffer = buf;
       const wavBlob = encodeWavFromAudioBuffer(buf);
       liveAudioUrl = URL.createObjectURL(wavBlob);
       const aEl = document.getElementById('ambient-audio');
@@ -2484,23 +2528,31 @@ function playChimeFreq(freq = 523.25) {
   } catch {}
 }
 
-function buildOfflineStoryAudio(slideCount, slideMs) {
+function buildOfflineStoryAudio(slideCount, slideMs, preUnlockedCtx = null) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx || typeof MediaStreamAudioDestinationNode === 'undefined') return null;
+  if (!preUnlockedCtx && (!Ctx || typeof MediaStreamAudioDestinationNode === 'undefined')) return null;
   try {
-    const rCtx = new Ctx();
+    const rCtx = preUnlockedCtx || new Ctx();
     if (typeof rCtx.createMediaStreamDestination !== 'function') {
       rCtx.close().catch(() => {});
       return null;
     }
     const dest = rCtx.createMediaStreamDestination();
-    const g = scheduleStorySoundGraph(rCtx, dest, slideCount, slideMs, true);
     if (rCtx.state === 'suspended') rCtx.resume().catch(() => {});
+    if (liveAudioBuffer && slideCount === 8 && slideMs === 4000) {
+      const src = rCtx.createBufferSource();
+      src.buffer = liveAudioBuffer;
+      src.connect(dest);
+      src.start(0);
+    } else {
+      scheduleStorySoundGraph(rCtx, dest, slideCount, slideMs, true);
+    }
     return {
       audioTrack: dest.stream.getAudioTracks()[0] || null,
       cleanup: () => { rCtx.close().catch(() => {}); },
     };
   } catch {
+    try { preUnlockedCtx?.close?.(); } catch {}
     return null;
   }
 }
