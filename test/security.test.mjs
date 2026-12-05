@@ -70,8 +70,11 @@ test('desktop built-in updater and encrypted drop pin Cloudflare/GitHub hosts', 
   const ui = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'deck-template.mjs'), 'utf8');
   const worker = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.ts'), 'utf8');
   assert.ok(preload.includes('checkForUpdates'));
+  assert.ok(preload.includes('saveVideo'));
   assert.ok(preload.includes('onPhoneShareEvent'));
   assert.ok(main.includes('wrapped:checkForUpdates'));
+  assert.ok(main.includes('wrapped:saveVideo'));
+  assert.ok(main.includes('MAX_VIDEO_BYTES'));
   assert.ok(main.includes('aes-256-gcm'));
   assert.ok(main.includes('ALLOWED_DROP_HOSTS'));
   assert.ok(main.includes('ALLOWED_UPDATE_HOSTS'));

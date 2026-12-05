@@ -66,8 +66,8 @@ Download prebuilt installers (`.exe`, `.dmg`, `.AppImage`, `.deb`) + `SHA256SUMS
 To cut a new GitHub Release automatically via GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)):
 
 ```bash
-git tag v0.1.3
-git push origin v0.1.3
+git tag v0.1.4
+git push origin v0.1.4
 ```
 
 You can also run **Release Desktop Installers** manually from the **Actions** tab (`workflow_dispatch` with your tag version).

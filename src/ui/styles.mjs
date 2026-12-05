@@ -1152,6 +1152,142 @@ dialog.img-modal::backdrop { background: rgba(6, 9, 17, 0.88); }
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Native <dialog> chooser + 9:16 full story slideshow MP4 recorder/sharer */
+dialog.share-modal {
+  margin: auto;
+  max-width: 416px;
+  width: calc(100% - 28px);
+  max-height: 92dvh;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 24px;
+  background: oklch(0.16 0.015 255);
+  color: var(--ice);
+  padding: 14px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  overflow: auto;
+}
+dialog.share-modal::backdrop { background: rgb(6 9 17 / 0.86); }
+dialog.share-modal .qr-head { padding: 4px 4px 10px; }
+.share-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.share-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: oklch(0.20 0.015 255);
+  color: var(--ice);
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s, border-color 0.18s, transform 0.14s;
+}
+.share-choice:hover {
+  background: oklch(0.24 0.02 255);
+  border-color: rgb(255 255 255 / 0.28);
+}
+.share-choice:active { transform: scale(0.99); }
+.share-choice.primary {
+  background: linear-gradient(135deg in oklch, oklch(0.27 0.08 255), oklch(0.22 0.05 220));
+  border-color: rgb(127 176 255 / 0.34);
+}
+.share-choice.primary:hover {
+  border-color: rgb(127 176 255 / 0.56);
+}
+.share-choice-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.share-choice-meta b {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #fff;
+}
+.share-choice-meta span {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.share-sound-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 4px 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.share-sound-opt input {
+  width: 15px;
+  height: 15px;
+  accent-color: oklch(0.68 0.17 255);
+}
+.story-video-frame {
+  margin: 4px auto 12px;
+  width: min(246px, 62vw);
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: #080a0f;
+}
+.story-video-frame canvas,
+.story-video-frame video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.story-prog-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+  margin: 8px 0 6px;
+}
+.story-prog-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background-image: linear-gradient(90deg in oklch, oklch(0.66 0.18 255), oklch(0.76 0.14 195));
+  transition: width 0.16s linear;
+}
+.story-status {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.story-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 /* Ambient dark liquid-silk backdrop behind setup, loading, and portrait stage */

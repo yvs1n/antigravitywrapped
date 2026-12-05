@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://agywrapped.yassinr.me;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'self' https://agywrapped.yassinr.me;">
 <title>Antigravity Wrapped · Interactive Demo</title>
 <meta name="description" content="Interactive 9:16 Antigravity Wrapped 2026 demo — tap through eight WebGL2 story cards or hydrate locally from a private #d= link.">
 <meta name="robots" content="index,follow">
@@ -1134,6 +1134,142 @@ dialog.img-modal::backdrop { background: rgba(6, 9, 17, 0.88); }
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Native <dialog> chooser + 9:16 full story slideshow MP4 recorder/sharer */
+dialog.share-modal {
+  margin: auto;
+  max-width: 416px;
+  width: calc(100% - 28px);
+  max-height: 92dvh;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 24px;
+  background: oklch(0.16 0.015 255);
+  color: var(--ice);
+  padding: 14px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  overflow: auto;
+}
+dialog.share-modal::backdrop { background: rgb(6 9 17 / 0.86); }
+dialog.share-modal .qr-head { padding: 4px 4px 10px; }
+.share-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.share-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: oklch(0.20 0.015 255);
+  color: var(--ice);
+  font-family: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s, border-color 0.18s, transform 0.14s;
+}
+.share-choice:hover {
+  background: oklch(0.24 0.02 255);
+  border-color: rgb(255 255 255 / 0.28);
+}
+.share-choice:active { transform: scale(0.99); }
+.share-choice.primary {
+  background: linear-gradient(135deg in oklch, oklch(0.27 0.08 255), oklch(0.22 0.05 220));
+  border-color: rgb(127 176 255 / 0.34);
+}
+.share-choice.primary:hover {
+  border-color: rgb(127 176 255 / 0.56);
+}
+.share-choice-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.share-choice-meta b {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #fff;
+}
+.share-choice-meta span {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.share-sound-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 4px 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.share-sound-opt input {
+  width: 15px;
+  height: 15px;
+  accent-color: oklch(0.68 0.17 255);
+}
+.story-video-frame {
+  margin: 4px auto 12px;
+  width: min(246px, 62vw);
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: #080a0f;
+}
+.story-video-frame canvas,
+.story-video-frame video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.story-prog-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+  margin: 8px 0 6px;
+}
+.story-prog-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background-image: linear-gradient(90deg in oklch, oklch(0.66 0.18 255), oklch(0.76 0.14 195));
+  transition: width 0.16s linear;
+}
+.story-status {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.story-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.story-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 /* Ambient dark liquid-silk backdrop behind setup, loading, and portrait stage */
@@ -1384,8 +1520,49 @@ html.desktop-wide:has(#stage:not([hidden])) #bg-silk {
   <button id="btn-view" class="share-like desktop-only-toggle" type="button" title="Toggle 9:16 mobile story view (M)" aria-pressed="false"><span>Mobile view</span></button>
   
   <span class="dock-sep" aria-hidden="true"></span>
-  <button id="share" type="button" title="Save or share this card as 1080x1920 PNG"><span>Share</span><svg width="22" height="12" viewBox="0 0 26 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M0 6h25M20 1l5 5-5 5"/></svg></button>
+  <button id="share" type="button" title="Save or share card PNG or full 9:16 story slideshow"><span>Share</span><svg width="22" height="12" viewBox="0 0 26 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M0 6h25M20 1l5 5-5 5"/></svg></button>
 </div>
+
+<dialog id="share-dialog" class="share-modal" aria-labelledby="share-dialog-title">
+  <div class="qr-head">
+    <h2 id="share-dialog-title">Share Wrapped</h2>
+    <button id="btn-share-close" class="share-like" type="button"><span>Close</span></button>
+  </div>
+  <div id="share-chooser" class="share-choices">
+    <button id="btn-share-slideshow" class="share-choice primary" type="button">
+      <div class="share-choice-meta">
+        <b>Full story slideshow (MP4)</b>
+        <span id="share-story-sub">All 8 slides · 20s 9:16 video to post to your story</span>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><polygon points="4.5,2.8 13,8 4.5,13.2"/></svg>
+    </button>
+    <button id="btn-share-card" class="share-choice" type="button">
+      <div class="share-choice-meta">
+        <b>This card only (PNG)</b>
+        <span id="share-card-sub">Save or share this slide as 1080 × 1920 image</span>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13h11"/></svg>
+    </button>
+    <label class="share-sound-opt"><input type="checkbox" id="chk-story-sound" checked><span>Include ambient soundtrack in story video</span></label>
+  </div>
+  <div id="story-export-view" hidden>
+    <div class="story-video-frame">
+      <canvas id="story-preview-canvas" width="540" height="960"></canvas>
+      <video id="story-video-el" controls playsinline loop hidden></video>
+    </div>
+    <div class="story-prog-track"><div class="story-prog-fill" id="story-prog-fill"></div></div>
+    <p class="story-status" id="story-status">Preparing story slides…</p>
+    <div class="story-actions" id="story-actions-live">
+      <button id="btn-story-cancel" class="share-like" type="button"><span>Cancel</span></button>
+    </div>
+    <div class="story-actions" id="story-actions-done" hidden>
+      <button id="btn-story-native-share" class="img-save-link" type="button" hidden>Share to Story</button>
+      <a id="btn-story-dl" class="img-save-link" download="antigravity-wrapped-story.mp4" href="#">Download Video</a>
+      <button id="btn-story-remake" class="share-like" type="button"><span>Render again</span></button>
+    </div>
+    <p class="story-hint" id="story-mobile-hint">Tap <b>Share to Story</b> to send to Instagram Stories, TikTok, or Save Video.</p>
+  </div>
+</dialog>
 
 
 <dialog id="img-dialog" class="img-modal" aria-labelledby="img-save-title">
@@ -2599,20 +2776,76 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
-async function renderCardPngCanvas() {
-  if (document.fonts && document.fonts.ready) {
-    try { await document.fonts.ready; } catch {}
+// Draw a single active card's borders, vector SVGs, and typography onto a 1080x1920 2D canvas context
+function paintDomElementsOnto(x, o, s, card) {
+  const X = r => (r.left - o.left) / s, Yy = r => (r.top - o.top) / s;
+  const applyCanvasFont = (cs) => {
+    x.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  };
+  const rg = document.createRange();
+  for (const root of [document.getElementById('mark'), document.getElementById('site'), card]) {
+    if (!root) continue;
+    for (const e of root.querySelectorAll('*')) {
+      if (e.closest('svg,.quiz-wrap,.theme-bar') || getComputedStyle(e).display === 'none') continue;
+      const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+      for (const [side, y] of [['Top', Yy(r)], ['Bottom', (r.bottom - o.top) / s - 1]]) {
+        const bw = parseFloat(cs['border' + side + 'Width']);
+        if (bw) { x.fillStyle = cs['border' + side + 'Color']; x.fillRect(X(r), y, r.width / s, bw); }
+      }
+    }
+    for (const svg of root.querySelectorAll('svg')) {
+      if (svg.closest('.quiz-wrap,.theme-bar') || getComputedStyle(svg).display === 'none') continue;
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = r.width / s / vb.width;
+      x.save(); x.translate(X(r), Yy(r)); x.scale(k, k); x.translate(-vb.x, -vb.y);
+      for (const e of svg.querySelectorAll('rect,line,circle,path,text')) {
+        const cs = getComputedStyle(e), a = n => +e.getAttribute(n);
+        x.strokeStyle = /current/i.test(cs.stroke) ? cs.color : cs.stroke;
+        x.lineWidth = parseFloat(cs.strokeWidth); x.lineCap = cs.strokeLinecap;
+        if (e.tagName === 'text') {
+          applyCanvasFont(cs); x.fillStyle = cs.fill; x.textBaseline = 'middle';
+          x.textAlign = { start: 'left', middle: 'center', end: 'right' }[cs.textAnchor] || 'left';
+          x.fillText(e.textContent, a('x'), a('y'));
+        } else if (e.tagName === 'rect') {
+          const rw = a('width'), rh = a('height'), rx = Math.min(a('rx') || 0, rw / 2, rh / 2);
+          x.beginPath();
+          if (typeof x.roundRect === 'function') x.roundRect(a('x'), a('y'), rw, rh, rx);
+          else x.rect(a('x'), a('y'), rw, rh);
+          if (cs.fill && cs.fill !== 'none') { x.fillStyle = /current/i.test(cs.fill) ? cs.color : cs.fill; x.fill(); }
+          if (x.lineWidth && cs.stroke && cs.stroke !== 'none') x.stroke();
+        } else if (e.tagName === 'path') {
+          if (cs.fill && cs.fill !== 'none') { x.fillStyle = /current/i.test(cs.fill) ? cs.color : cs.fill; x.fill(new Path2D(e.getAttribute('d'))); }
+          if (x.lineWidth && cs.stroke && cs.stroke !== 'none') x.stroke(new Path2D(e.getAttribute('d')));
+        } else {
+          x.beginPath();
+          e.tagName === 'line' ? (x.moveTo(a('x1'), a('y1')), x.lineTo(a('x2'), a('y2'))) : x.arc(a('cx'), a('cy'), a('r'), 0, Math.PI * 2);
+          if (cs.fill && cs.fill !== 'none') { x.fillStyle = /current/i.test(cs.fill) ? cs.color : cs.fill; x.fill(); }
+          if (x.lineWidth && cs.stroke && cs.stroke !== 'none') x.stroke();
+        }
+      }
+      x.restore();
+    }
+    x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n; (n = tw.nextNode());) {
+      const p = n.parentElement; if (p.closest('svg,.sr,.quiz-wrap,.theme-bar') || getComputedStyle(p).display === 'none' || p.closest('.dial-wide')) continue;
+      const cs = getComputedStyle(p); applyCanvasFont(cs); x.fillStyle = cs.color;
+      const asc = x.measureText('H').fontBoundingBoxAscent, t = n.data;
+      for (let i = 0; i < t.length; i++) {
+        if (!t[i].trim()) continue;
+        rg.setStart(n, i); rg.setEnd(n, i + 1);
+        const r = rg.getBoundingClientRect();
+        if (r.width) x.fillText(t[i], X(r), Yy(r) + asc);
+      }
+    }
   }
-  if (!gl) return drawWrappedCardToCanvas(DATA, cur, redactNames);
+}
+
+function freezeStageForPortraitCapture() {
   const wasDesktopWide = html.classList.contains('desktop-wide');
-  const card = cards[cur];
-  if (!card) return null;
-  const wasQuizLocked = card.classList.contains('quiz-locked');
-  if (wasQuizLocked) card.classList.remove('quiz-locked');
-  stage.classList.add('exporting-png');
   let freeze = null;
+  stage.classList.add('exporting-png');
   if (wasDesktopWide) {
-    // Freeze the current visual shader canvas over the viewport so temporarily collapsing to 1080x1920 doesn't visibly snap
+    // Freeze the current shader canvas over the viewport so temporarily collapsing to 1080x1920 doesn't visibly snap
     freeze = document.createElement('canvas');
     freeze.width = cv.width; freeze.height = cv.height;
     freeze.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;z-index:25;pointer-events:none;background:#080a0f;';
@@ -2620,86 +2853,74 @@ async function renderCardPngCanvas() {
     document.body.appendChild(freeze);
     html.classList.remove('desktop-wide');
     stage.style.transform = 'translate(-50%,-50%) scale(1)';
-    fitText();
   }
+  return () => {
+    stage.classList.remove('exporting-png');
+    if (wasDesktopWide) fit();
+    if (freeze && freeze.parentNode) freeze.remove();
+  };
+}
+
+async function renderCardPngCanvas() {
+  if (document.fonts && document.fonts.ready) {
+    try { await document.fonts.ready; } catch {}
+  }
+  if (!gl) return drawWrappedCardToCanvas(DATA, cur, redactNames);
+  const card = cards[cur];
+  if (!card) return null;
+  const wasQuizLocked = card.classList.contains('quiz-locked');
+  if (wasQuizLocked) card.classList.remove('quiz-locked');
+  const restore = freezeStageForPortraitCapture();
   try {
+    fitText();
     const o = stage.getBoundingClientRect(), s = o.width / 1080;
-    const X = r => (r.left - o.left) / s, Yy = r => (r.top - o.top) / s;
-    card.getAnimations({ subtree: true }).forEach(a => a.finish());
+    card.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
     card.querySelectorAll('.cnt').forEach(c => { c.textContent = F[c.dataset.f](+c.dataset.v); });
     const out = document.createElement('canvas'); out.width = 1080; out.height = 1920;
     const x = out.getContext('2d'), w0 = cv.width, h0 = cv.height;
     cv.width = 1080; cv.height = 1920; sA = sB = cur; paint(performance.now(), 1); x.drawImage(cv, 0, 0);
     cv.width = w0; cv.height = h0; dirty = true;
-    const font = cs => cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-    const applyCanvasFont = (cs) => {
-      x.font = font(cs);
-    };
-    const rg = document.createRange();
-    for (const root of [document.getElementById('mark'), document.getElementById('site'), card]) {
-      if (!root) continue;
-      for (const e of root.querySelectorAll('*')) {
-        if (e.closest('svg,.quiz-wrap,.theme-bar') || getComputedStyle(e).display === 'none') continue;
-        const cs = getComputedStyle(e), r = e.getBoundingClientRect();
-        for (const [side, y] of [['Top', Yy(r)], ['Bottom', (r.bottom - o.top) / s - 1]]) {
-          const bw = parseFloat(cs['border' + side + 'Width']);
-          if (bw) { x.fillStyle = cs['border' + side + 'Color']; x.fillRect(X(r), y, r.width / s, bw); }
-        }
-      }
-      for (const svg of root.querySelectorAll('svg')) {
-        if (svg.closest('.quiz-wrap,.theme-bar') || getComputedStyle(svg).display === 'none') continue;
-        const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = r.width / s / vb.width;
-        x.save(); x.translate(X(r), Yy(r)); x.scale(k, k); x.translate(-vb.x, -vb.y);
-        for (const e of svg.querySelectorAll('rect,line,circle,path,text')) {
-          const cs = getComputedStyle(e), a = n => +e.getAttribute(n);
-          x.strokeStyle = /current/i.test(cs.stroke) ? cs.color : cs.stroke;
-          x.lineWidth = parseFloat(cs.strokeWidth); x.lineCap = cs.strokeLinecap;
-          if (e.tagName === 'text') {
-            applyCanvasFont(cs); x.fillStyle = cs.fill; x.textBaseline = 'middle';
-            x.textAlign = { start: 'left', middle: 'center', end: 'right' }[cs.textAnchor] || 'left';
-            x.fillText(e.textContent, a('x'), a('y'));
-          } else if (e.tagName === 'rect') {
-            const rw = a('width'), rh = a('height'), rx = Math.min(a('rx') || 0, rw / 2, rh / 2);
-            x.beginPath();
-            if (typeof x.roundRect === 'function') x.roundRect(a('x'), a('y'), rw, rh, rx);
-            else x.rect(a('x'), a('y'), rw, rh);
-            if (cs.fill && cs.fill !== 'none') { x.fillStyle = /current/i.test(cs.fill) ? cs.color : cs.fill; x.fill(); }
-            if (x.lineWidth && cs.stroke && cs.stroke !== 'none') x.stroke();
-          } else if (e.tagName === 'path') {
-            if (cs.fill && cs.fill !== 'none') { x.fillStyle = /current/i.test(cs.fill) ? cs.color : cs.fill; x.fill(new Path2D(e.getAttribute('d'))); }
-            if (x.lineWidth && cs.stroke && cs.stroke !== 'none') x.stroke(new Path2D(e.getAttribute('d')));
-          } else {
-            x.beginPath();
-            e.tagName === 'line' ? (x.moveTo(a('x1'), a('y1')), x.lineTo(a('x2'), a('y2'))) : x.arc(a('cx'), a('cy'), a('r'), 0, Math.PI * 2);
-            if (cs.fill && cs.fill !== 'none') { x.fillStyle = /current/i.test(cs.fill) ? cs.color : cs.fill; x.fill(); }
-            if (x.lineWidth && cs.stroke && cs.stroke !== 'none') x.stroke();
-          }
-        }
-        x.restore();
-      }
-      x.textAlign = 'left'; x.textBaseline = 'alphabetic';
-      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let n; (n = tw.nextNode());) {
-        const p = n.parentElement; if (p.closest('svg,.sr,.quiz-wrap,.theme-bar') || getComputedStyle(p).display === 'none' || p.closest('.dial-wide')) continue;
-        const cs = getComputedStyle(p); applyCanvasFont(cs); x.fillStyle = cs.color;
-        const asc = x.measureText('H').fontBoundingBoxAscent, t = n.data;
-        for (let i = 0; i < t.length; i++) {
-          if (!t[i].trim()) continue;
-          rg.setStart(n, i); rg.setEnd(n, i + 1);
-          const r = rg.getBoundingClientRect();
-          if (r.width) x.fillText(t[i], X(r), Yy(r) + asc);
-        }
-      }
-    }
+    paintDomElementsOnto(x, o, s, card);
     x.scale(1.5, 1.5); x.fillStyle = x.createPattern(grainTile, 'repeat'); x.fillRect(0, 0, 720, 1280);
     return out;
   } finally {
-    stage.classList.remove('exporting-png');
     if (wasQuizLocked && card) card.classList.add('quiz-locked');
-    if (wasDesktopWide) {
-      fit();
+    restore();
+  }
+}
+
+// Pre-bake transparent 1080x1920 DOM/SVG text overlays across every slide for silky 30fps video compositing
+async function captureAllCardOverlays() {
+  if (document.fonts && document.fonts.ready) {
+    try { await document.fonts.ready; } catch {}
+  }
+  if (!cards.length) return [];
+  const prevCur = cur;
+  const prevLocked = cards.map(c => c.classList.contains('quiz-locked'));
+  const restore = freezeStageForPortraitCapture();
+  const overlays = [];
+  try {
+    for (let idx = 0; idx < cards.length; idx++) {
+      const c = cards[idx];
+      cards.forEach((node, k) => node.classList.toggle('on', k === idx));
+      c.classList.remove('quiz-locked');
+      fitText();
+      const o = stage.getBoundingClientRect(), s = o.width / 1080;
+      c.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
+      c.querySelectorAll('.cnt').forEach(el => { el.textContent = F[el.dataset.f](+el.dataset.v); });
+      const ov = document.createElement('canvas');
+      ov.width = 1080; ov.height = 1920;
+      paintDomElementsOnto(ov.getContext('2d'), o, s, c);
+      overlays.push(ov);
     }
-    if (freeze && freeze.parentNode) freeze.remove();
+    return overlays;
+  } finally {
+    cards.forEach((c, k) => {
+      c.classList.toggle('on', k === prevCur);
+      if (prevLocked[k]) c.classList.add('quiz-locked');
+    });
+    restore();
+    fitText();
   }
 }
 
@@ -2741,13 +2962,13 @@ addEventListener('pointerup', () => { held = false; });
 document.querySelector('.nav.prev')?.addEventListener('click', () => { if (performance.now() - downAt < 450) go(cur - 1); });
 document.querySelector('.nav.next')?.addEventListener('click', () => { if (performance.now() - downAt < 450) go(cur + 1); });
 
-document.getElementById('share')?.addEventListener('click', async () => {
+async function exportSingleCardPng(preferPrewarmed = false) {
   if (!DATA || !cards[cur]) return;
   const key = cur + ':' + redactNames + ':' + summaryTheme;
   const fileName = 'antigravity-wrapped-' + DATA.year + '-' + pad(cur + 1) + '.png';
 
   // Use pre-warmed PNG File immediately inside click handler so HTTPS OS share preserves user gesture
-  if (APP_MODE !== 'desktop' && window.isSecureContext && prewarmedShare && prewarmedShare.key === key && navigator.share) {
+  if (preferPrewarmed && APP_MODE !== 'desktop' && window.isSecureContext && prewarmedShare && prewarmedShare.key === key && navigator.share) {
     const f = prewarmedShare.file;
     try {
       if (!navigator.canShare || navigator.canShare({ files: [f] })) {
@@ -2794,6 +3015,344 @@ document.getElementById('share')?.addEventListener('click', async () => {
 
   const a = document.createElement('a'); a.href = dataUrl; a.download = f.name; a.click();
   showToast('Saved ' + fileName);
+}
+
+let storyRecStopFn = null;
+let storyVideoBlob = null;
+let storyVideoUrl = null;
+let storyVideoName = 'antigravity-wrapped-story.mp4';
+
+function revokeStoryVideoUrl() {
+  if (storyVideoUrl) {
+    URL.revokeObjectURL(storyVideoUrl);
+    storyVideoUrl = null;
+  }
+  storyVideoBlob = null;
+}
+
+function stopActiveStoryRecorder() {
+  if (typeof storyRecStopFn === 'function') {
+    const stop = storyRecStopFn;
+    storyRecStopFn = null;
+    stop(true);
+  }
+}
+
+function openShareDialog(startStoryDirect = false) {
+  if (!DATA || !cards.length) return;
+  const dlg = document.getElementById('share-dialog');
+  if (!dlg) return;
+  setPausedState(true);
+  const cardSub = document.getElementById('share-card-sub');
+  const storySub = document.getElementById('share-story-sub');
+  if (cardSub) cardSub.textContent = 'Save or share slide ' + pad(cur + 1) + ' as a 1080 × 1920 image';
+  if (storySub) storySub.textContent = 'All ' + cards.length + ' slides · ' + Math.round(cards.length * 2.5) + 's 9:16 video ready for Stories';
+  const chooser = document.getElementById('share-chooser');
+  const exportView = document.getElementById('story-export-view');
+  if (chooser) chooser.hidden = Boolean(startStoryDirect);
+  if (exportView) exportView.hidden = !startStoryDirect;
+  if (!dlg.open) dlg.showModal();
+  if (startStoryDirect) startStorySlideshowExport();
+}
+
+function pickStoryRecorderSpec(withAudio) {
+  const candidates = withAudio
+    ? [
+        { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
+        { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
+        { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+        { mime: 'video/mp4', ext: 'mp4' },
+        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+        { mime: 'video/webm', ext: 'webm' },
+      ]
+    : [
+        { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+        { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+        { mime: 'video/mp4', ext: 'mp4' },
+        { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+        { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+        { mime: 'video/webm', ext: 'webm' },
+      ];
+  if (typeof MediaRecorder === 'undefined') return null;
+  for (const item of candidates) {
+    if (typeof MediaRecorder.isTypeSupported !== 'function' || MediaRecorder.isTypeSupported(item.mime)) {
+      return item;
+    }
+  }
+  return { mime: '', ext: 'webm' };
+}
+
+function drawRoundedBar(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+  ctx.fill();
+}
+
+async function startStorySlideshowExport() {
+  if (!DATA || !cards.length) return;
+  stopActiveStoryRecorder();
+  revokeStoryVideoUrl();
+
+  const chooser = document.getElementById('share-chooser');
+  const exportView = document.getElementById('story-export-view');
+  const previewCanvas = document.getElementById('story-preview-canvas');
+  const videoEl = document.getElementById('story-video-el');
+  const progFill = document.getElementById('story-prog-fill');
+  const statusEl = document.getElementById('story-status');
+  const actionsLive = document.getElementById('story-actions-live');
+  const actionsDone = document.getElementById('story-actions-done');
+  const dlLink = document.getElementById('btn-story-dl');
+  const nativeBtn = document.getElementById('btn-story-native-share');
+
+  if (!exportView || !previewCanvas) return;
+  if (chooser) chooser.hidden = true;
+  exportView.hidden = false;
+  previewCanvas.hidden = false;
+  if (videoEl) { videoEl.pause(); videoEl.removeAttribute('src'); videoEl.hidden = true; }
+  if (actionsLive) actionsLive.hidden = false;
+  if (actionsDone) actionsDone.hidden = true;
+  if (progFill) progFill.style.width = '0%';
+  if (statusEl) statusEl.textContent = 'Preparing ' + cards.length + ' story slides…';
+
+  if (typeof MediaRecorder === 'undefined' || typeof previewCanvas.captureStream !== 'function') {
+    if (statusEl) statusEl.textContent = 'Video recording is not supported in this browser. Use "This card only (PNG)" instead.';
+    return;
+  }
+
+  let overlays = [];
+  let canceled = false;
+  let timerId = null;
+  let audioCleanup = null;
+  const origW = cv.width, origH = cv.height, origSA = sA, origSB = sB;
+
+  const finishCleanup = () => {
+    if (timerId) { clearInterval(timerId); timerId = null; }
+    if (audioCleanup) { audioCleanup(); audioCleanup = null; }
+    if (gl) { cv.width = origW; cv.height = origH; sA = origSA; sB = origSB; dirty = true; }
+  };
+
+  let recorder = null;
+  storyRecStopFn = (isCancel) => {
+    canceled = Boolean(isCancel);
+    if (timerId) { clearInterval(timerId); timerId = null; }
+    if (recorder && recorder.state !== 'inactive') {
+      try { recorder.stop(); } catch {}
+    } else {
+      finishCleanup();
+    }
+  };
+
+  try {
+    overlays = await captureAllCardOverlays();
+  } catch (err) {
+    finishCleanup();
+    if (statusEl) statusEl.textContent = 'Could not capture slides: ' + (err?.message || err);
+    return;
+  }
+  if (canceled || !overlays.length) {
+    finishCleanup();
+    return;
+  }
+
+  const SLIDE_MS = 2500;
+  const TRANS_MS = 460;
+  const TOTAL_MS = overlays.length * SLIDE_MS;
+  const includeSound = Boolean(document.getElementById('chk-story-sound')?.checked);
+
+  const recCanvas = document.createElement('canvas');
+  recCanvas.width = 1080; recCanvas.height = 1920;
+  const rCtx = recCanvas.getContext('2d');
+  const pCtx = previewCanvas.getContext('2d');
+  const grainPat = rCtx.createPattern(grainTile, 'repeat');
+
+  let audioSetup = includeSound ? buildOfflineStoryAudio(overlays.length, SLIDE_MS) : null;
+  if (audioSetup) audioCleanup = audioSetup.cleanup;
+
+  const videoStream = recCanvas.captureStream(30);
+  const combinedStream = new MediaStream(videoStream.getVideoTracks());
+  if (audioSetup?.audioTrack) combinedStream.addTrack(audioSetup.audioTrack);
+
+  let spec = pickStoryRecorderSpec(Boolean(audioSetup?.audioTrack));
+  const createRec = (stream, s) => {
+    const opts = { videoBitsPerSecond: 5_500_000 };
+    if (s && s.mime) opts.mimeType = s.mime;
+    return new MediaRecorder(stream, opts);
+  };
+
+  try {
+    recorder = createRec(combinedStream, spec);
+  } catch {
+    if (audioCleanup) { audioCleanup(); audioCleanup = null; }
+    spec = pickStoryRecorderSpec(false);
+    try {
+      recorder = createRec(videoStream, spec);
+    } catch (e2) {
+      finishCleanup();
+      if (statusEl) statusEl.textContent = 'Could not start video encoder: ' + (e2?.message || e2);
+      return;
+    }
+  }
+
+  const chunks = [];
+  recorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+  };
+  recorder.onstop = () => {
+    finishCleanup();
+    storyRecStopFn = null;
+    if (canceled) return;
+    const outMime = recorder.mimeType || spec?.mime || 'video/mp4';
+    const isWebm = /webm/i.test(outMime) && !/mp4/i.test(outMime);
+    storyVideoBlob = new Blob(chunks, { type: outMime });
+    storyVideoUrl = URL.createObjectURL(storyVideoBlob);
+    storyVideoName = 'antigravity-wrapped-' + (DATA.year || '2026') + '-story.' + (isWebm ? 'webm' : 'mp4');
+
+    previewCanvas.hidden = true;
+    if (videoEl) {
+      videoEl.src = storyVideoUrl;
+      videoEl.hidden = false;
+      videoEl.play().catch(() => {});
+    }
+    if (dlLink) {
+      dlLink.href = storyVideoUrl;
+      dlLink.download = storyVideoName;
+    }
+    if (nativeBtn) {
+      let canNativeShare = false;
+      try {
+        const testFile = new File([storyVideoBlob], storyVideoName, { type: storyVideoBlob.type || 'video/mp4' });
+        canNativeShare = Boolean(window.isSecureContext && navigator.share && (!navigator.canShare || navigator.canShare({ files: [testFile] })));
+      } catch {}
+      nativeBtn.hidden = !canNativeShare;
+    }
+    if (progFill) progFill.style.width = '100%';
+    if (actionsLive) actionsLive.hidden = true;
+    if (actionsDone) actionsDone.hidden = false;
+    const mb = (storyVideoBlob.size / (1024 * 1024)).toFixed(1);
+    if (statusEl) statusEl.textContent = 'Ready · ' + Math.round(TOTAL_MS / 1000) + 's ' + (isWebm ? 'WebM' : 'MP4') + ' · ' + mb + ' MB';
+  };
+
+  if (gl) { cv.width = 540; cv.height = 960; }
+  const shaderT0 = performance.now();
+  const drawComposedFrame = (elapsedMs) => {
+    const tMs = Math.max(0, Math.min(TOTAL_MS, elapsedMs));
+    const idx = Math.min(overlays.length - 1, Math.floor(tMs / SLIDE_MS));
+    const localMs = tMs - idx * SLIDE_MS;
+    const u = idx === 0 ? 1 : Math.min(1, localMs / TRANS_MS);
+    const tr = u * u * (3 - 2 * u);
+
+    if (gl) {
+      sA = Math.max(0, idx - 1);
+      sB = idx;
+      paint(shaderT0 + tMs, tr);
+      rCtx.imageSmoothingEnabled = true;
+      rCtx.drawImage(cv, 0, 0, 1080, 1920);
+    } else {
+      rCtx.drawImage(drawWrappedCardToCanvas(DATA, idx, redactNames), 0, 0, 1080, 1920);
+    }
+
+    if (idx > 0 && u < 1) {
+      rCtx.save();
+      rCtx.globalAlpha = 1 - tr;
+      rCtx.drawImage(overlays[idx - 1], 0, -14 * tr);
+      rCtx.globalAlpha = tr;
+      rCtx.drawImage(overlays[idx], 0, (1 - tr) * 18);
+      rCtx.restore();
+    } else {
+      rCtx.drawImage(overlays[idx], 0, 0);
+    }
+
+    // Animated 9:16 top story progress pills across all slides
+    const gap = 8, marginX = 32, totalW = 1080 - marginX * 2;
+    const barW = (totalW - gap * (overlays.length - 1)) / overlays.length;
+    for (let k = 0; k < overlays.length; k++) {
+      const bx = marginX + k * (barW + gap);
+      rCtx.fillStyle = 'rgba(245, 248, 253, 0.24)';
+      drawRoundedBar(rCtx, bx, 30, barW, 5, 2.5);
+      const fillRatio = k < idx ? 1 : k > idx ? 0 : Math.min(1, localMs / SLIDE_MS);
+      if (fillRatio > 0) {
+        rCtx.fillStyle = k === idx ? 'rgba(245, 248, 253, 0.96)' : 'rgba(245, 248, 253, 0.85)';
+        drawRoundedBar(rCtx, bx, 30, Math.max(5, barW * fillRatio), 5, 2.5);
+      }
+    }
+
+    if (grainPat) {
+      rCtx.save();
+      rCtx.scale(1.5, 1.5);
+      rCtx.fillStyle = grainPat;
+      rCtx.fillRect(0, 0, 720, 1280);
+      rCtx.restore();
+    }
+    if (pCtx) pCtx.drawImage(recCanvas, 0, 0, 540, 960);
+
+    const pct = Math.min(99, Math.round((tMs / TOTAL_MS) * 100));
+    const secLeft = Math.max(0, Math.ceil((TOTAL_MS - tMs) / 1000));
+    if (progFill) progFill.style.width = pct + '%';
+    if (statusEl) statusEl.textContent = 'Recording slide ' + (idx + 1) + ' of ' + overlays.length + ' · ' + secLeft + 's left';
+  };
+
+  drawComposedFrame(0);
+  const startAt = performance.now();
+  recorder.start(250);
+  timerId = setInterval(() => {
+    if (canceled) {
+      clearInterval(timerId);
+      timerId = null;
+      return;
+    }
+    const elapsedMs = performance.now() - startAt;
+    drawComposedFrame(elapsedMs);
+    if (elapsedMs >= TOTAL_MS) {
+      clearInterval(timerId);
+      timerId = null;
+      if (recorder.state !== 'inactive') recorder.stop();
+    }
+  }, 33);
+}
+
+document.getElementById('share')?.addEventListener('click', () => openShareDialog(false));
+document.getElementById('btn-share-close')?.addEventListener('click', () => {
+  document.getElementById('share-dialog')?.close();
+});
+document.getElementById('share-dialog')?.addEventListener('close', () => {
+  stopActiveStoryRecorder();
+  const videoEl = document.getElementById('story-video-el');
+  if (videoEl) { videoEl.pause(); videoEl.removeAttribute('src'); }
+  revokeStoryVideoUrl();
+});
+document.getElementById('btn-share-card')?.addEventListener('click', async () => {
+  document.getElementById('share-dialog')?.close();
+  await exportSingleCardPng(true);
+});
+document.getElementById('btn-share-slideshow')?.addEventListener('click', () => {
+  startStorySlideshowExport();
+});
+document.getElementById('btn-story-cancel')?.addEventListener('click', () => {
+  stopActiveStoryRecorder();
+  const chooser = document.getElementById('share-chooser');
+  const exportView = document.getElementById('story-export-view');
+  if (chooser) chooser.hidden = false;
+  if (exportView) exportView.hidden = true;
+});
+document.getElementById('btn-story-remake')?.addEventListener('click', () => {
+  startStorySlideshowExport();
+});
+document.getElementById('btn-story-save')?.addEventListener('click', async () => {
+  if (!storyVideoBlob || !window.antigravityWrapped?.saveVideo) return;
+  const bytes = new Uint8Array(await storyVideoBlob.arrayBuffer());
+  const res = await window.antigravityWrapped.saveVideo({ bytes, defaultFileName: storyVideoName });
+  if (res && res.saved) showToast('Saved ' + storyVideoName);
+});
+document.getElementById('btn-story-native-share')?.addEventListener('click', async () => {
+  if (!storyVideoBlob || !navigator.share) return;
+  const f = new File([storyVideoBlob], storyVideoName, { type: storyVideoBlob.type || 'video/mp4' });
+  try {
+    await navigator.share({ files: [f], title: 'Antigravity Wrapped ' + (DATA?.year || '2026') });
+  } catch (e) {
+    if (!e || e.name !== 'AbortError') showToast('Could not open share sheet — tap Download Video');
+  }
 });
 
 document.getElementById('btn-img-close')?.addEventListener('click', () => {
@@ -3026,6 +3585,119 @@ function playChimeFreq(freq = 523.25) {
   playFeltNote(freq, 0.085, 2.0);
 }
 
+function createAmbientGraph(ctx, destNode) {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -20;
+  comp.ratio.value = 3;
+  comp.connect(destNode);
+
+  const master = ctx.createGain();
+  master.gain.value = 0.0001;
+  master.connect(comp);
+
+  // Warm damped dual-delay ambient space
+  const d1 = ctx.createDelay(1.0), d2 = ctx.createDelay(1.0);
+  d1.delayTime.value = 0.31; d2.delayTime.value = 0.47;
+  const fb1 = ctx.createGain(), fb2 = ctx.createGain();
+  fb1.gain.value = 0.28; fb2.gain.value = 0.24;
+  const lp1 = ctx.createBiquadFilter(), lp2 = ctx.createBiquadFilter();
+  lp1.type = 'lowpass'; lp1.frequency.value = 880;
+  lp2.type = 'lowpass'; lp2.frequency.value = 820;
+  const wet = ctx.createGain(); wet.gain.value = 0.32;
+
+  const echo = ctx.createGain(); echo.gain.value = 0.55;
+  echo.connect(d1); echo.connect(d2);
+  d1.connect(lp1); lp1.connect(wet); lp1.connect(fb1); fb1.connect(d2);
+  d2.connect(lp2); lp2.connect(wet); lp2.connect(fb2); fb2.connect(d1);
+  wet.connect(master);
+
+  // Gentle breathing pure-sine sub pad
+  const padGain = ctx.createGain();
+  padGain.gain.value = 0.042;
+  const lfo = ctx.createOscillator();
+  const lfoDepth = ctx.createGain();
+  lfo.frequency.value = 0.11;
+  lfoDepth.gain.value = 0.018;
+  lfo.connect(lfoDepth); lfoDepth.connect(padGain.gain);
+  lfo.start();
+  padGain.connect(master);
+
+  const mode = AMBIENT_MODES[Math.max(0, cur) % AMBIENT_MODES.length];
+  const oscs = mode.pad.map((freq) => {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    o.connect(padGain);
+    o.start();
+    return o;
+  });
+
+  const playNote = (freq, peak = 0.085, dur = 2.6, startTime = ctx.currentTime) => {
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+    const vca = ctx.createGain(), harmGain = ctx.createGain();
+    o1.type = 'sine'; o1.frequency.setValueAtTime(freq, startTime);
+    o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2, startTime);
+    harmGain.gain.value = 0.09;
+
+    vca.gain.setValueAtTime(0.0001, startTime);
+    vca.gain.linearRampToValueAtTime(peak, startTime + 0.075);
+    vca.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+    o1.connect(vca);
+    o2.connect(harmGain); harmGain.connect(vca);
+    vca.connect(master);
+    vca.connect(echo);
+    o1.start(startTime); o2.start(startTime);
+    o1.stop(startTime + dur + 0.08); o2.stop(startTime + dur + 0.08);
+  };
+
+  return { master, echo, lfo, oscs, playNote };
+}
+
+function buildOfflineStoryAudio(slideCount, slideMs) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx || typeof MediaStreamAudioDestinationNode === 'undefined') return null;
+  try {
+    const rCtx = new Ctx();
+    if (typeof rCtx.createMediaStreamDestination !== 'function') {
+      rCtx.close().catch(() => {});
+      return null;
+    }
+    const dest = rCtx.createMediaStreamDestination();
+    const g = createAmbientGraph(rCtx, dest);
+    const totalSec = (slideCount * slideMs) / 1000;
+    const t0 = rCtx.currentTime;
+    g.master.gain.setValueAtTime(0.0001, t0);
+    g.master.gain.linearRampToValueAtTime(0.45, t0 + 0.35);
+    if (totalSec > 0.6) {
+      g.master.gain.setValueAtTime(0.45, t0 + totalSec - 0.5);
+      g.master.gain.linearRampToValueAtTime(0.0001, t0 + totalSec);
+    }
+    for (let s = 0; s < slideCount; s++) {
+      const m = AMBIENT_MODES[s % AMBIENT_MODES.length];
+      const slideSec = (s * slideMs) / 1000;
+      if (s > 0) {
+        g.oscs.forEach((o, i) => {
+          try { o.frequency.exponentialRampToValueAtTime(m.pad[i % m.pad.length], t0 + slideSec + 0.9); } catch {}
+        });
+      }
+      g.playNote(m.notes[m.notes.length - 2], 0.068, 2.1, t0 + slideSec + 0.06);
+      g.playNote(m.notes[(s * 3 + 1) % m.notes.length], 0.062, 2.0, t0 + slideSec + 1.15);
+    }
+    if (rCtx.state === 'suspended') rCtx.resume().catch(() => {});
+    return {
+      audioTrack: dest.stream.getAudioTracks()[0] || null,
+      cleanup: () => {
+        g.oscs.forEach((o) => { try { o.stop(); } catch {} });
+        try { g.lfo.stop(); } catch {}
+        rCtx.close().catch(() => {});
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 function toggleAmbientSound() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) { showToast('Web Audio unavailable'); return; }
@@ -3033,51 +3705,11 @@ function toggleAmbientSound() {
   if (soundOn) {
     if (!audioCtx) {
       audioCtx = new Ctx();
-      const comp = audioCtx.createDynamicsCompressor();
-      comp.threshold.value = -20;
-      comp.ratio.value = 3;
-      comp.connect(audioCtx.destination);
-
-      masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0.0001;
-      masterGain.connect(comp);
-
-      // Warm damped dual-delay ambient space
-      const d1 = audioCtx.createDelay(1.0), d2 = audioCtx.createDelay(1.0);
-      d1.delayTime.value = 0.31; d2.delayTime.value = 0.47;
-      const fb1 = audioCtx.createGain(), fb2 = audioCtx.createGain();
-      fb1.gain.value = 0.28; fb2.gain.value = 0.24;
-      const lp1 = audioCtx.createBiquadFilter(), lp2 = audioCtx.createBiquadFilter();
-      lp1.type = 'lowpass'; lp1.frequency.value = 880;
-      lp2.type = 'lowpass'; lp2.frequency.value = 820;
-      const wet = audioCtx.createGain(); wet.gain.value = 0.32;
-
-      echoBus = audioCtx.createGain(); echoBus.gain.value = 0.55;
-      echoBus.connect(d1); echoBus.connect(d2);
-      d1.connect(lp1); lp1.connect(wet); lp1.connect(fb1); fb1.connect(d2);
-      d2.connect(lp2); lp2.connect(wet); lp2.connect(fb2); fb2.connect(d1);
-      wet.connect(masterGain);
-
-      // Gentle breathing pure-sine sub pad (never triangle/saw buzz)
-      const padGain = audioCtx.createGain();
-      padGain.gain.value = 0.042;
-      padLfo = audioCtx.createOscillator();
-      const lfoDepth = audioCtx.createGain();
-      padLfo.frequency.value = 0.11;
-      lfoDepth.gain.value = 0.018;
-      padLfo.connect(lfoDepth); lfoDepth.connect(padGain.gain);
-      padLfo.start();
-      padGain.connect(masterGain);
-
-      const mode = AMBIENT_MODES[Math.max(0, cur) % AMBIENT_MODES.length];
-      padOscs = mode.pad.map((freq) => {
-        const o = audioCtx.createOscillator();
-        o.type = 'sine';
-        o.frequency.value = freq;
-        o.connect(padGain);
-        o.start();
-        return o;
-      });
+      const g = createAmbientGraph(audioCtx, audioCtx.destination);
+      masterGain = g.master;
+      echoBus = g.echo;
+      padLfo = g.lfo;
+      padOscs = g.oscs;
     }
     if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
@@ -3195,7 +3827,9 @@ if (window.antigravityWrapped?.onMenuAction) {
     } else if (action.type === 'set-folder') {
       await loadDesktopStats({ dataDir: action.dataDir, redactProjects: redactNames });
     } else if (action.type === 'share') {
-      document.getElementById('share')?.click();
+      await exportSingleCardPng(false);
+    } else if (action.type === 'story-video') {
+      openShareDialog(true);
     } else if (action.type === 'phone-share') {
       await openPhoneShareModal();
     }
@@ -3203,8 +3837,8 @@ if (window.antigravityWrapped?.onMenuAction) {
 }
 
 addEventListener('keydown', e => {
-  const qrOpen = document.getElementById('qr-dialog')?.open || document.getElementById('img-dialog')?.open;
-  if (qrOpen) return;
+  const modalOpen = document.getElementById('qr-dialog')?.open || document.getElementById('img-dialog')?.open || document.getElementById('share-dialog')?.open;
+  if (modalOpen) return;
   if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
   else if (e.key === ' ') { e.preventDefault(); setPausedState(!paused); }

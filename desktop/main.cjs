@@ -8,6 +8,7 @@ const zlib = require('node:zlib');
 const QRCode = require('qrcode');
 
 const MAX_PNG_BYTES = 15 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 120 * 1024 * 1024;
 const PHONE_SHARE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const DROP_ORIGIN = process.env.WRAPPED_DROP_ORIGIN || 'https://agywrapped.yassinr.me';
 const ALLOWED_DROP_HOSTS = new Set(['agywrapped.yassinr.me', 'antigravitywrapped.pages.dev']);
@@ -452,6 +453,34 @@ app.whenReady().then(() => {
     return { saved: true };
   });
 
+  ipcMain.handle('wrapped:saveVideo', async (event, payload = {}) => {
+    const raw = payload.bytes;
+    let buffer = null;
+    if (raw instanceof Uint8Array) {
+      buffer = Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength);
+    } else if (raw instanceof ArrayBuffer) {
+      buffer = Buffer.from(raw);
+    }
+    if (!buffer || buffer.byteLength === 0 || buffer.byteLength > MAX_VIDEO_BYTES) {
+      throw new Error('Video size out of bounds');
+    }
+
+    const safeName = String(payload.defaultFileName || 'antigravity-wrapped-story.mp4').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const isWebm = /\.webm$/i.test(safeName);
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const result = await dialog.showSaveDialog(win, {
+      title: 'Export Antigravity Wrapped Story Slideshow',
+      defaultPath: safeName,
+      filters: isWebm
+        ? [{ name: 'WebM Video', extensions: ['webm'] }]
+        : [{ name: 'MP4 Video', extensions: ['mp4'] }, { name: 'WebM Video', extensions: ['webm'] }],
+    });
+    if (result.canceled || !result.filePath) return { saved: false };
+
+    fs.writeFileSync(result.filePath, buffer);
+    return { saved: true };
+  });
+
   ipcMain.handle('wrapped:startPhoneShare', async (event, payload = {}) => {
     await stopPhoneShareDrop();
     const core = await loadCoreEngine();
@@ -580,6 +609,11 @@ app.whenReady().then(() => {
           label: 'Export Card PNG…',
           accelerator: 'CmdOrCtrl+S',
           click: (_item, win) => sendAction(win || BrowserWindow.getFocusedWindow(), { type: 'share' }),
+        },
+        {
+          label: 'Export Story Slideshow (MP4)…',
+          accelerator: 'CmdOrCtrl+Shift+S',
+          click: (_item, win) => sendAction(win || BrowserWindow.getFocusedWindow(), { type: 'story-video' }),
         },
         { type: 'separator' },
         { role: 'quit' },

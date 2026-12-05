@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('antigravityWrapped', Object.freeze({
   getStats: (options) => ipcRenderer.invoke('wrapped:getStats', options),
   selectDataDir: () => ipcRenderer.invoke('wrapped:selectDataDir'),
   savePng: (payload) => ipcRenderer.invoke('wrapped:savePng', payload),
+  saveVideo: (payload) => ipcRenderer.invoke('wrapped:saveVideo', payload),
   startPhoneShare: (payload) => ipcRenderer.invoke('wrapped:startPhoneShare', payload),
   stopPhoneShare: () => ipcRenderer.invoke('wrapped:stopPhoneShare'),
   checkForUpdates: () => ipcRenderer.invoke('wrapped:checkForUpdates'),
