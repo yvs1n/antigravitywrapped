@@ -1,5 +1,18 @@
+import fs from 'node:fs';
 import { buildCanvasExportScript } from './canvas-renderer.mjs';
 import { buildDeckStyles } from './styles.mjs';
+
+let cachedMp4MuxerScript = null;
+function getMp4MuxerScript() {
+  if (cachedMp4MuxerScript !== null) return cachedMp4MuxerScript;
+  try {
+    const raw = fs.readFileSync(new URL('../../node_modules/mp4-muxer/build/mp4-muxer.js', import.meta.url), 'utf8');
+    cachedMp4MuxerScript = raw.replace(/<\/script/gi, '<\\/script');
+  } catch {
+    cachedMp4MuxerScript = '';
+  }
+  return cachedMp4MuxerScript;
+}
 
 /**
  * Safely serializes JSON for embedding inside an inline HTML <script> block.
@@ -212,6 +225,7 @@ ${mode === 'desktop' ? `
 </dialog>
 `}
 
+<script>${getMp4MuxerScript()}</script>
 <script>
 const APP_MODE = ${JSON.stringify(mode)};
 let DATA = ${embeddedData};
@@ -228,10 +242,22 @@ const unit = n => UNITS.find(u => n >= u[0]) || [1,'',''];
 const bigN = n => { const v = unit(n)[0], x = n / v; if (v === 1) return Math.round(n); const p = x >= 100 ? 1 : 10; return Math.floor(x * p) / p; };
 const bigU = (n, long) => unit(n)[long ? 2 : 1];
 const big = n => (unit(n)[0] === 1 ? nf(n) : bigN(n)) + bigU(n);
-const F = { nf, big, bigN: n => String(bigN(n)) };
-const N = (v, f = 'nf') => '<span class="cnt" data-v="' + (+v) + '" data-f="' + f + '">' + F[f](v) + '</span>';
+const dec1 = n => Number(n || 0).toFixed(1);
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const hr = h => ((h % 12) || 12) + (h < 12 ? ' AM' : ' PM');
+const hrNum = h => hr(((Math.round(h) % 24) + 24) % 24).split(' ')[0];
+const F = { nf, big, bigN: n => String(bigN(n)), dec1, hrNum };
+const N = (v, f = 'nf') => '<span class="cnt" data-v="' + (+v) + '" data-f="' + f + '">' + F[f](v) + '</span>';
+function formatCounterAt(v, f, p) {
+  if (p >= 1) return F[f](v);
+  if (f === 'dec1') return (v * p).toFixed(1);
+  if (f === 'hrNum') return hrNum(Math.round(v * p));
+  if (f.startsWith('big') && unit(v)[0] > 1) {
+    const end = bigN(v), dp = end % 1 ? 1 : 0, suf = f === 'big' ? bigU(v) : '';
+    return (end * p).toFixed(dp) + suf;
+  }
+  return nf(v * p);
+}
 const dayFmt = s => s ? new Date(String(s).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
 const pl = (n, one, many) => +n === 1 ? one : (many || one + 's');
 const pad = n => String(n).padStart(2, '0');
@@ -486,7 +512,7 @@ function buildCardsMeta(D) {
       html: '<div class="blk c1-main">'
         + '<p class="m in">' + esc(D.year) + ' · ' + esc(D.timeZone) + ' · a year of Antigravity</p>'
         + '<h1 class="t in c1-title" style="--d:1"><span class="fit">Your year,</span><span class="fit">wrapped.</span></h1>'
-        + '<p class="p in c1-p" style="--d:3">' + nf(t.userPrompts) + ' ' + pl(t.userPrompts, 'prompt') + ' and ' + nf(t.totalToolCalls) + ' tool actions across ' + nf(act.activeDays) + ' active ' + pl(act.activeDays, 'day') + '.</p>'
+        + '<p class="p in c1-p" style="--d:3">' + N(t.userPrompts) + ' ' + pl(t.userPrompts, 'prompt') + ' and ' + N(t.totalToolCalls) + ' tool actions across ' + N(act.activeDays) + ' active ' + pl(act.activeDays, 'day') + '.</p>'
         + '<div class="arrow m in" style="--d:5"><span>01</span>' + arrow(260) + '<span>Tap to begin</span></div>'
         + '</div>'
     },
@@ -497,13 +523,13 @@ function buildCardsMeta(D) {
         + '<div class="c2-left">'
         +   '<h2 class="t fit in c2-title">You showed up relentlessly.</h2>'
         +   '<div class="n fit in c2-num" style="--d:1">' + N(t.userPrompts) + '</div>'
-        +   '<p class="p in c2-p" style="--d:2"><b>' + nf(perDay) + ' ' + pl(perDay, 'prompt') + ' a day</b> across ' + nf(act.activeDays) + ' ' + pl(act.activeDays, 'day') + (peakMonth ? ' — peaking in <b>' + esc(peakMonth.month) + '</b>.' : '.') + '</p>'
+        +   '<p class="p in c2-p" style="--d:2"><b>' + N(perDay) + ' ' + pl(perDay, 'prompt') + ' a day</b> across ' + N(act.activeDays) + ' ' + pl(act.activeDays, 'day') + (peakMonth ? ' — peaking in <b>' + esc(peakMonth.month) + '</b>.' : '.') + '</p>'
         +   (heatmapSvg ? '<div class="in hmap-wrap" style="--d:3">' + heatmapSvg + '</div>' : (monthSvg ? '<div class="in mchart-wrap" style="--d:3">' + monthSvg + '</div>' : ''))
         + '</div>'
         + '<div class="rows m in" style="--d:3">'
         +   '<div><span>Sessions shipped</span><b>' + N(t.sessions) + '</b></div>'
-        +   (peakMonth ? '<div><span>Peak month · ' + esc(peakMonth.month) + '</span><b>' + nf(peakMonth.prompts) + ' prompts</b></div>' : '<div><span>Model responses</span><b>' + N(t.modelResponses) + '</b></div>')
-        +   (weekendPrompts > 0 ? '<div><span>Weekend coding</span><b>' + weekendPct + '%</b></div>' : '')
+        +   (peakMonth ? '<div><span>Peak month · ' + esc(peakMonth.month) + '</span><b>' + N(peakMonth.prompts) + ' prompts</b></div>' : '<div><span>Model responses</span><b>' + N(t.modelResponses) + '</b></div>')
+        +   (weekendPrompts > 0 ? '<div><span>Weekend coding</span><b>' + N(weekendPct) + '%</b></div>' : '')
         +   '<div><span>Longest marathon</span><b>' + (D.marathon ? N(D.marathon.steps) + ' steps' + (marDur ? ' · ' + marDur : '') : '—') + '</b></div>'
         + '</div>'
         + '</div>'
@@ -515,15 +541,15 @@ function buildCardsMeta(D) {
       html: '<div class="blk ink c3-top">'
         + '<div style="display:flex;align-items:baseline;gap:20px"><span class="n c3-num">' + N(t.totalTokens, 'bigN') + '</span><span class="t in c3-unit" style="--d:1">' + esc(bigU(t.totalTokens, true)) + '</span></div>'
         + '<h2 class="t in c3-sub" style="--d:1">tokens processed.</h2>'
-        + '<p class="p in c3-wp" style="--d:2">Roughly <i>War and Peace</i> <b>' + nf(wp) + ' ' + pl(wp, 'time') + '</b> over.</p>'
+        + '<p class="p in c3-wp" style="--d:2">Roughly <i>War and Peace</i> <b>' + N(wp) + ' ' + pl(wp, 'time') + '</b> over.</p>'
         + '</div>'
         + '<div class="blk c3-bot">'
-        +   '<p class="p in" style="--d:3">' + (t.cacheHitRate >= 50 ? '<b>' + esc(t.cacheHitRate) + '%</b> recalled straight from instant cache — huge codebase context without cold starts.' : 'Fresh context streamed at <b>' + big(tokPerPrompt) + ' tokens</b> per prompt.') + '</p>'
+        +   '<p class="p in" style="--d:3">' + (t.cacheHitRate >= 50 ? '<b>' + N(t.cacheHitRate, 'dec1') + '%</b> recalled straight from instant cache — huge codebase context without cold starts.' : 'Fresh context streamed at <b>' + N(tokPerPrompt, 'big') + ' tokens</b> per prompt.') + '</p>'
         +   '<div class="rows m in" style="--d:4">'
-        +     '<div><span>Input context</span><b>' + big(t.inputTokens) + '</b></div>'
-        +     '<div><span>Cached reads</span><b>' + big(t.cacheReadTokens) + '</b></div>'
-        +     '<div><span>Generated output</span><b>' + big(t.outputTokens) + '</b></div>'
-        +     '<div><span>Average per session</span><b>' + big(tokPerSession) + '</b></div>'
+        +     '<div><span>Input context</span><b>' + N(t.inputTokens, 'big') + '</b></div>'
+        +     '<div><span>Cached reads</span><b>' + N(t.cacheReadTokens, 'big') + '</b></div>'
+        +     '<div><span>Generated output</span><b>' + N(t.outputTokens, 'big') + '</b></div>'
+        +     '<div><span>Average per session</span><b>' + N(tokPerSession, 'big') + '</b></div>'
         +   '</div>'
         + '</div>'
     },
@@ -545,13 +571,13 @@ function buildCardsMeta(D) {
         +   '</div>'
         +   '<div class="c4-reveal">'
         +     '<div class="quiz-verdict" id="quiz-verdict"' + (quizVerdictText ? '' : ' hidden') + '>' + esc(quizVerdictText) + '</div>'
-        +     '<p class="m in">Peak hour · ' + nf(act.hourlyPrompts[ph] || 0) + ' ' + pl(act.hourlyPrompts[ph] || 0, 'prompt') + '</p>'
-        +     '<div class="in c4-num-wrap" style="--d:1"><span class="n" style="display:inline">' + esc(hr(ph).split(' ')[0]) + '</span><span class="t" style="font-size:.36em;margin-left:.2em">' + esc(hr(ph).split(' ')[1]) + '</span></div>'
+        +     '<p class="m in">Peak hour · ' + N(act.hourlyPrompts[ph] || 0) + ' ' + pl(act.hourlyPrompts[ph] || 0, 'prompt') + '</p>'
+        +     '<div class="in c4-num-wrap" style="--d:1"><span class="n" style="display:inline">' + N(ph, 'hrNum') + '</span><span class="t" style="font-size:.36em;margin-left:.2em">' + esc(hr(ph).split(' ')[1]) + '</span></div>'
         +     '<p class="p in c4-p" style="--d:2"><b>' + esc(owl) + '.</b> ' + esc(OWL[owl]) + '</p>'
         +     '<div class="spec m in" style="--d:3">'
-        +       '<span>Longest streak</span><b>' + nf(act.longestStreak) + ' ' + pl(act.longestStreak, 'day') + '</b>'
+        +       '<span>Longest streak</span><b>' + N(act.longestStreak) + ' ' + pl(act.longestStreak, 'day') + '</b>'
         +       '<span>Busiest weekday</span><b>' + esc(act.peakWeekday) + '</b>'
-        +       '<span>Record day</span><b>' + (act.busiestDay ? esc(dayFmt(act.busiestDay.date)) + ' · ' + nf(act.busiestDay.prompts) + ' ' + pl(act.busiestDay.prompts, 'prompt') : '—') + '</b>'
+        +       '<span>Record day</span><b>' + (act.busiestDay ? esc(dayFmt(act.busiestDay.date)) + ' · ' + N(act.busiestDay.prompts) + ' ' + pl(act.busiestDay.prompts, 'prompt') : '—') + '</b>'
         +     '</div>'
         +   '</div>'
         + '</div>'
@@ -563,13 +589,13 @@ function buildCardsMeta(D) {
         + '<div class="c2-left">'
         +   '<h2 class="t fit in c2-title">' + (hasSwarm ? 'Your agent swarm scaled up.' : 'Every prompt set tools in motion.') + '</h2>'
         +   '<div class="n fit in c2-num" style="--d:1">' + N(hasSwarm ? t.subagentSessions : t.totalToolCalls) + '</div>'
-        +   '<p class="p in c2-p" style="--d:2">' + (hasSwarm ? '<b>subagent swarms</b> up to depth <b>' + nf(t.maxNestingDepth) + '</b> — roughly <b>' + nf(toolsPerPrompt) + ' tool actions</b> per prompt.' : '<b>tool calls executed</b> — roughly <b>' + nf(toolsPerPrompt) + ' actions</b> per prompt.') + '</p>'
+        +   '<p class="p in c2-p" style="--d:2">' + (hasSwarm ? '<b>subagent swarms</b> up to depth <b>' + N(t.maxNestingDepth) + '</b> — roughly <b>' + N(toolsPerPrompt) + ' tool actions</b> per prompt.' : '<b>tool calls executed</b> — roughly <b>' + N(toolsPerPrompt) + ' actions</b> per prompt.') + '</p>'
         + '</div>'
         + '<div class="rows m in" style="--d:3">'
         +   '<div><span>Total tool calls</span><b>' + N(t.totalToolCalls) + '</b></div>'
         +   '<div><span>Model responses</span><b>' + N(t.modelResponses) + '</b></div>'
-        +   (cats[0] ? '<div><span>Top focus · ' + esc(cats[0].category) + '</span><b>' + esc(cats[0].percentage) + '%</b></div>' : '')
-        +   (cats[1] ? '<div><span>Second focus · ' + esc(cats[1].category) + '</span><b>' + esc(cats[1].percentage) + '%</b></div>' : '')
+        +   (cats[0] ? '<div><span>Top focus · ' + esc(cats[0].category) + '</span><b>' + N(cats[0].percentage, 'dec1') + '%</b></div>' : '')
+        +   (cats[1] ? '<div><span>Second focus · ' + esc(cats[1].category) + '</span><b>' + N(cats[1].percentage, 'dec1') + '%</b></div>' : '')
         + '</div>'
         + '</div>'
     },
@@ -578,16 +604,16 @@ function buildCardsMeta(D) {
       fb: 'linear-gradient(125deg, #080a0f 24%, #0a1a4e 52%, #2b7fff 78%, #56b4ff)',
       fs: 'linear-gradient(90deg, rgba(8,10,15,.88) 30%, rgba(8,10,15,.48))',
       html: '<div class="blk c5-top">'
-        + '<p class="m in">' + (topProjPct ? 'Top workspace pulled <b>' + topProjPct + '%</b> of your sessions' : 'Where the year went · by sessions') + '</p>'
+        + '<p class="m in">' + (topProjPct ? 'Top workspace pulled <b>' + N(topProjPct) + '%</b> of your sessions' : 'Where the year went · by sessions') + '</p>'
         + '<ol class="pl">'
-        + (projs.length ? projs.map((p, k) => '<li class="in" style="--d:' + (k + 1) + '"><span class="m">' + pad(k + 1) + ' · ' + nf(p.sessions) + ' ' + pl(p.sessions, 'session') + '</span><span class="t fit pl-' + k + '">' + esc(projLabel(p.name, k)) + '</span></li>').join('') : '<li class="in"><span class="t" style="font-size:56px">Local sessions</span></li>')
+        + (projs.length ? projs.map((p, k) => '<li class="in" style="--d:' + (k + 1) + '"><span class="m">' + pad(k + 1) + ' · ' + N(p.sessions) + ' ' + pl(p.sessions, 'session') + '</span><span class="t fit pl-' + k + '">' + esc(projLabel(p.name, k)) + '</span></li>').join('') : '<li class="in"><span class="t" style="font-size:56px">Local sessions</span></li>')
         + '</ol>'
         + '</div>'
         + '<div class="blk c5-bot">'
         +   '<p class="m in" style="--d:6">Lead instrument</p>'
         +   '<div class="n fit in c5-tool" style="--d:7">' + esc(T0.name) + '</div>'
-        +   '<p class="p in c5-p" style="--d:8">called <b>' + nf(T0.count) + '</b> times — <b>' + toolPct + '%</b> of all tool calls.</p>'
-        +   (T1 ? '<p class="m fit in c5-more" style="--d:9">With ' + tools.slice(1).map(x => '<b>' + esc(x.name) + '</b> ' + nf(x.count)).join(' · ') + '</p>' : '')
+        +   '<p class="p in c5-p" style="--d:8">called <b>' + N(T0.count) + '</b> times — <b>' + N(toolPct) + '%</b> of all tool calls.</p>'
+        +   (T1 ? '<p class="m fit in c5-more" style="--d:9">With ' + tools.slice(1).map(x => '<b>' + esc(x.name) + '</b> ' + N(x.count)).join(' · ') + '</p>' : '')
         + '</div>'
     },
     {
@@ -600,9 +626,9 @@ function buildCardsMeta(D) {
         +   '<h2 class="in" style="--d:1;margin-top:20px">' + (archHead ? '<span class="t c6-head">' + esc(archHead) + '</span>' : '') + '<span class="n fit c6-tail">' + esc(archTail) + '</span></h2>'
         +   '<p class="p in c6-p" style="--d:2">' + esc(D.aura.subtitle) + '</p>'
         +   '<div class="rows m in" style="--d:3">'
-        +     '<div><span>Subagent swarms</span><b>' + N(t.subagentSessions) + ' · depth ' + nf(t.maxNestingDepth) + '</b></div>'
+        +     '<div><span>Subagent swarms</span><b>' + N(t.subagentSessions) + ' · depth ' + N(t.maxNestingDepth) + '</b></div>'
         +     '<div><span>Total tool calls</span><b>' + N(t.totalToolCalls) + '</b></div>'
-        +     (topCat ? '<div><span>Primary focus</span><b>' + esc(topCat.category) + ' · ' + esc(topCat.percentage) + '%</b></div>' : '<div><span>Daily cadence</span><b>' + nf(perDay) + ' / day</b></div>')
+        +     (topCat ? '<div><span>Primary focus</span><b>' + esc(topCat.category) + ' · ' + N(topCat.percentage, 'dec1') + '%</b></div>' : '<div><span>Daily cadence</span><b>' + N(perDay) + ' / day</b></div>')
         +   '</div>'
         + '</div>'
     },
@@ -619,10 +645,10 @@ function buildCardsMeta(D) {
         +     '<h2 class="t fit in c7-aura" style="--d:2">' + esc(D.aura.name) + '</h2>'
         +     '<p class="p in c7-sub" style="--d:2">' + esc(D.aura.subtitle) + '</p>'
         +   '</div>'
-        +   '<p class="sum-p in" style="--d:3"><b>' + nf(t.userPrompts) + '</b> ' + pl(t.userPrompts, 'prompt') + '. <b>' + big(t.totalTokens) + '</b> tokens. <b>' + esc(t.cacheHitRate) + '%</b> cache hit. <b>' + nf(act.activeDays) + '</b> active ' + pl(act.activeDays, 'day') + (peakMonth ? '. Peaked in <b>' + esc(peakMonth.month) + '</b>' : '') + ' at <b>' + esc(hr(ph)) + '</b>.</p>'
+        +   '<p class="sum-p in" style="--d:3"><b>' + N(t.userPrompts) + '</b> ' + pl(t.userPrompts, 'prompt') + '. <b>' + N(t.totalTokens, 'big') + '</b> tokens. <b>' + N(t.cacheHitRate, 'dec1') + '%</b> cache hit. <b>' + N(act.activeDays) + '</b> active ' + pl(act.activeDays, 'day') + (peakMonth ? '. Peaked in <b>' + esc(peakMonth.month) + '</b>' : '') + ' at <b>' + N(ph, 'hrNum') + ' ' + esc(hr(ph).split(' ')[1]) + '</b>.</p>'
         +   '<div class="cols m in" style="--d:4">'
         +     '<div><p>Top workspaces</p><ol>' + (projs.length ? projs.map((p, k) => '<li>' + pad(k + 1) + ' ' + esc(projLabel(p.name, k)) + '</li>').join('') : '<li>—</li>') + '</ol></div>'
-        +     '<dl><dt>Top Tool</dt><dd>' + esc(T0.name) + '</dd><dt>Swarms</dt><dd>' + nf(t.subagentSessions) + ' runs</dd><dt>Streak</dt><dd>' + nf(act.longestStreak) + ' days</dd></dl>'
+        +     '<dl><dt>Top Tool</dt><dd>' + esc(T0.name) + '</dd><dt>Swarms</dt><dd>' + N(t.subagentSessions) + ' runs</dd><dt>Streak</dt><dd>' + N(act.longestStreak) + ' days</dd></dl>'
         +   '</div>'
         +   '<div class="theme-bar in" style="--d:4" role="group" aria-label="Summary card palette">'
         +     '<button class="theme-btn' + (summaryTheme === 0 ? ' on' : '') + '" type="button" data-theme="0"><i style="background:linear-gradient(135deg,#2b7fff,#34a853,#fbbc04,#ea4335)"></i><span>Antigravity</span></button>'
@@ -949,11 +975,10 @@ let cur = -1, elapsed = 0, last = performance.now(), held = false, paused = RM, 
 function countUp(card) {
   if (RM || !card) return;
   card.querySelectorAll('.cnt').forEach(el => {
-    const v = +el.dataset.v, f = el.dataset.f, isBig = f.startsWith('big') && unit(v)[0] > 1;
-    const end = isBig ? bigN(v) : v, dp = isBig && end % 1 ? 1 : 0, suf = f === 'big' ? bigU(v) : '', t0 = performance.now();
+    const v = +el.dataset.v, f = el.dataset.f, t0 = performance.now();
     const step = now => {
       let p = Math.min(1, Math.max(0, (now - t0 - 250) / 1600)); p = 1 - Math.pow(1 - p, 4);
-      if (p < 1 && card.classList.contains('on')) { el.textContent = isBig ? (end * p).toFixed(dp) + suf : nf(v * p); requestAnimationFrame(step); }
+      if (p < 1 && card.classList.contains('on')) { el.textContent = formatCounterAt(v, f, p); requestAnimationFrame(step); }
       else el.textContent = F[f](v);
     };
     requestAnimationFrame(step);
@@ -1274,6 +1299,7 @@ async function captureAnimatedSlideSpecs(targetW = 1080, targetH = 1920) {
     for (let idx = 0; idx < cards.length; idx++) {
       const card = cards[idx];
       cards.forEach((node, k) => node.classList.toggle('on', k === idx));
+      stage.classList.toggle('lt', Boolean(META[idx] && META[idx].lt));
       card.classList.remove('quiz-locked');
       fitText();
       card.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
@@ -1292,12 +1318,13 @@ async function captureAnimatedSlideSpecs(targetW = 1080, targetH = 1920) {
         const fontStr = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
         measureCtx.font = fontStr;
         const asc = measureCtx.measureText('H').fontBoundingBoxAscent || parseFloat(cs.fontSize) * 0.78;
-        const inRows = Boolean(el.closest('.rows'));
+        const inRows = Boolean(el.closest('.rows') || el.closest('.spec') || el.closest('.cols'));
+        const alignedEnd = inRows && Boolean(el.closest('.rows'));
         counters.push({
           x: (r.left - o.left) / s,
           rightX: (r.right - o.left) / s,
           y: (r.top - o.top) / s + asc,
-          inRows,
+          inRows: alignedEnd,
           font: fontStr,
           color: cs.color,
           v: +el.dataset.v,
@@ -1322,7 +1349,7 @@ async function captureAnimatedSlideSpecs(targetW = 1080, targetH = 1920) {
         if (layer) layers.push({ bucket: b, ...layer });
       }
 
-      slides.push({ layers, spinLayer, counters });
+      slides.push({ layers, spinLayer, counters, isLight: Boolean(META[idx] && META[idx].lt) });
     }
     return slides;
   } finally {
@@ -1330,6 +1357,7 @@ async function captureAnimatedSlideSpecs(targetW = 1080, targetH = 1920) {
       c.classList.toggle('on', k === prevCur);
       if (prevLocked[k]) c.classList.add('quiz-locked');
     });
+    stage.classList.toggle('lt', Boolean(META[prevCur] && META[prevCur].lt));
     restore();
     fitText();
   }
@@ -1476,9 +1504,9 @@ function pickStoryRecorderSpec(withAudio) {
             { mime: 'video/webm', ext: 'webm' },
           ]
         : [
-            { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1.4d002a,mp4a.40.2', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1.42001f,mp4a.40.2', ext: 'mp4' },
             { mime: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
-            { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
             { mime: 'video/mp4', ext: 'mp4' },
             { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
             { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
@@ -1491,7 +1519,8 @@ function pickStoryRecorderSpec(withAudio) {
             { mime: 'video/webm', ext: 'webm' },
           ]
         : [
-            { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1.4d002a', ext: 'mp4' },
+            { mime: 'video/mp4;codecs=avc1.42001f', ext: 'mp4' },
             { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
             { mime: 'video/mp4', ext: 'mp4' },
             { mime: 'video/webm;codecs=vp9', ext: 'webm' },
@@ -1512,6 +1541,35 @@ function drawRoundedBar(ctx, x, y, w, h, r) {
   if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, r);
   else ctx.rect(x, y, w, h);
   ctx.fill();
+}
+
+async function pickWebCodecsVideoConfig(width, height, bitrate) {
+  if (typeof VideoEncoder !== 'function' || typeof VideoFrame !== 'function' || typeof Mp4Muxer !== 'object' || !Mp4Muxer?.Muxer) {
+    return null;
+  }
+  for (const codec of ['avc1.4d002a', 'avc1.42001f', 'avc1.640028', 'avc1.42E01E']) {
+    try {
+      const cfg = { codec, width, height, bitrate, framerate: 30 };
+      const res = await VideoEncoder.isConfigSupported(cfg);
+      if (res && res.supported) return res.config || cfg;
+    } catch {}
+  }
+  return null;
+}
+
+async function renderOfflineAacBuffer(slideCount, slideMs, sampleRate = 44100) {
+  const OffCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (typeof AudioEncoder !== 'function' || typeof AudioData !== 'function' || !OffCtx) return null;
+  try {
+    const aSupp = await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate, bitrate: 128_000 });
+    if (!aSupp || !aSupp.supported) return null;
+    const totalSec = (slideCount * slideMs) / 1000;
+    const offCtx = new OffCtx(2, Math.ceil(totalSec * sampleRate), sampleRate);
+    scheduleStorySoundGraph(offCtx, offCtx.destination, slideCount, slideMs);
+    return await offCtx.startRendering();
+  } catch {
+    return null;
+  }
 }
 
 async function startStorySlideshowExport(forceVideoOnly = false) {
@@ -1547,15 +1605,11 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
   if (progFill) progFill.style.width = '0%';
   if (statusEl) statusEl.textContent = 'Preparing ' + cards.length + ' story slides…';
 
-  if (typeof MediaRecorder === 'undefined' || typeof previewCanvas.captureStream !== 'function') {
-    if (statusEl) statusEl.textContent = 'Video recording is not supported in this browser. Use "This card only (PNG)" instead.';
-    return;
-  }
-
   let slides = [];
   let canceled = false;
   let rafId = 0;
   let audioCleanup = null;
+  let recorder = null;
   const origW = cv.width, origH = cv.height, origSA = sA, origSB = sB;
 
   const finishCleanup = () => {
@@ -1565,7 +1619,6 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
     if (gl) { cv.width = origW; cv.height = origH; sA = origSA; sB = origSB; dirty = true; }
   };
 
-  let recorder = null;
   storyRecStopFn = (isCancel) => {
     canceled = Boolean(isCancel);
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
@@ -1588,82 +1641,17 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
     return;
   }
 
+  const FPS = 30;
   const SLIDE_MS = 3000;
   const TRANS_MS = 520;
   const EXIT_MS = 240;
   const TOTAL_MS = slides.length * SLIDE_MS;
+  const TOTAL_FRAMES = Math.round((TOTAL_MS / 1000) * FPS);
   const wantSound = !forceVideoOnly && Boolean(document.getElementById('chk-story-sound')?.checked);
-
-  // Record straight off the visible DOM-attached previewCanvas (required by iOS Safari WebKit captureStream)
   const rCtx = previewCanvas.getContext('2d');
 
-  let audioSetup = wantSound ? buildOfflineStoryAudio(slides.length, SLIDE_MS) : null;
-  if (audioSetup) audioCleanup = audioSetup.cleanup;
-
-  const videoStream = previewCanvas.captureStream(30);
-  const videoTrack = videoStream.getVideoTracks()[0] || null;
-  const combinedStream = new MediaStream(videoStream.getVideoTracks());
-  if (audioSetup?.audioTrack) combinedStream.addTrack(audioSetup.audioTrack);
-
-  let usedAudio = Boolean(audioSetup?.audioTrack);
-  let spec = pickStoryRecorderSpec(usedAudio);
-  const createRec = (stream, s) => {
-    const opts = { videoBitsPerSecond: isTouchMobile ? 2_600_000 : 5_500_000 };
-    if (s && s.mime) opts.mimeType = s.mime;
-    return new MediaRecorder(stream, opts);
-  };
-
-  try {
-    recorder = createRec(combinedStream, spec);
-  } catch {
-    if (audioCleanup) { audioCleanup(); audioCleanup = null; }
-    usedAudio = false;
-    spec = pickStoryRecorderSpec(false);
-    try {
-      recorder = createRec(videoStream, spec);
-    } catch (e2) {
-      finishCleanup();
-      if (statusEl) statusEl.textContent = 'Could not start video encoder: ' + (e2?.message || e2);
-      return;
-    }
-  }
-
-  const chunks = [];
-  let recorderErrored = false;
-  recorder.onerror = () => {
-    recorderErrored = true;
-    finishCleanup();
-    if (!canceled && usedAudio && !forceVideoOnly) {
-      if (statusEl) statusEl.textContent = 'Retrying video-only for mobile compatibility…';
-      setTimeout(() => startStorySlideshowExport(true), 60);
-    } else if (statusEl) {
-      statusEl.textContent = 'Video encoder error on this browser. Try "This card only (PNG)".';
-    }
-  };
-  recorder.ondataavailable = (ev) => {
-    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-  };
-  recorder.onstop = () => {
-    finishCleanup();
-    storyRecStopFn = null;
-    if (canceled || recorderErrored) return;
-    const rawMime = recorder.mimeType || spec?.mime || 'video/mp4';
-    const isWebm = /webm/i.test(rawMime) && !/mp4/i.test(rawMime);
-    const cleanMime = isWebm ? 'video/webm' : 'video/mp4';
-    const rawBlob = new Blob(chunks, { type: cleanMime });
-
-    // If audio track caused mobile WebKit to emit an empty/truncated container, retry cleanly without audio once
-    if (rawBlob.size < 8192 && usedAudio && !forceVideoOnly) {
-      if (statusEl) statusEl.textContent = 'Retrying video-only for mobile compatibility…';
-      setTimeout(() => startStorySlideshowExport(true), 60);
-      return;
-    }
-    if (rawBlob.size < 1024) {
-      if (statusEl) statusEl.textContent = 'Browser returned an empty video. Use "This card only (PNG)" or Desktop app.';
-      return;
-    }
-
-    storyVideoBlob = rawBlob;
+  const finalizeVideoBlob = (blob, cleanMime, isWebm, usedAudio) => {
+    storyVideoBlob = blob;
     storyVideoUrl = URL.createObjectURL(storyVideoBlob);
     storyVideoName = 'antigravity-wrapped-' + (DATA.year || '2026') + '-story.' + (isWebm ? 'webm' : 'mp4');
 
@@ -1746,16 +1734,7 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
         if (bm.alpha <= 0.01) continue;
         const cp = Math.max(0, Math.min(1, (localMs - (cnt.bucket * 110 + 140)) / 1250));
         const ce = 1 - Math.pow(1 - cp, 4);
-        let txt;
-        if (cp < 1) {
-          const isBig = cnt.f.startsWith('big') && unit(cnt.v)[0] > 1;
-          const end = isBig ? bigN(cnt.v) : cnt.v;
-          const dp = isBig && end % 1 ? 1 : 0;
-          const suf = cnt.f === 'big' ? bigU(cnt.v) : '';
-          txt = isBig ? (end * ce).toFixed(dp) + suf : nf(cnt.v * ce);
-        } else {
-          txt = F[cnt.f](cnt.v);
-        }
+        const txt = formatCounterAt(cnt.v, cnt.f, ce);
         rCtx.globalAlpha = bm.alpha;
         rCtx.font = cnt.font;
         rCtx.fillStyle = cnt.color;
@@ -1766,7 +1745,7 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
     }
   };
 
-  const drawComposedFrame = (elapsedMs) => {
+  const drawComposedFrame = (elapsedMs, labelVerb = 'Recording') => {
     const tMs = Math.max(0, Math.min(TOTAL_MS, elapsedMs));
     const idx = Math.min(slides.length - 1, Math.floor(tMs / SLIDE_MS));
     const localMs = tMs - idx * SLIDE_MS;
@@ -1785,44 +1764,212 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
 
     drawSlideAnimated(idx, localMs);
 
-    // Animated 9:16 top story progress pills across all slides
+    // Animated 9:16 top story progress pills (adapts cleanly to light Slide 3 card!)
+    const slideLight = Boolean(slides[idx].isLight);
     rCtx.save();
     if (scaleFactor !== 1) rCtx.scale(scaleFactor, scaleFactor);
     const gap = 8, marginX = 32, totalW = 1080 - marginX * 2;
     const barW = (totalW - gap * (slides.length - 1)) / slides.length;
     for (let k = 0; k < slides.length; k++) {
       const bx = marginX + k * (barW + gap);
-      rCtx.fillStyle = 'rgba(245, 248, 253, 0.24)';
+      rCtx.fillStyle = slideLight ? 'rgba(15, 18, 26, 0.22)' : 'rgba(245, 248, 253, 0.24)';
       drawRoundedBar(rCtx, bx, 30, barW, 5, 2.5);
       const fillRatio = k < idx ? 1 : k > idx ? 0 : Math.min(1, localMs / SLIDE_MS);
       if (fillRatio > 0) {
-        rCtx.fillStyle = k === idx ? 'rgba(245, 248, 253, 0.96)' : 'rgba(245, 248, 253, 0.85)';
+        rCtx.fillStyle = slideLight
+          ? (k === idx ? 'rgba(15, 18, 26, 0.94)' : 'rgba(15, 18, 26, 0.80)')
+          : (k === idx ? 'rgba(245, 248, 253, 0.96)' : 'rgba(245, 248, 253, 0.85)');
         drawRoundedBar(rCtx, bx, 30, Math.max(5, barW * fillRatio), 5, 2.5);
       }
     }
     rCtx.restore();
 
-    if (videoTrack && typeof videoTrack.requestFrame === 'function') {
-      try { videoTrack.requestFrame(); } catch {}
-    }
-
     const pct = Math.min(99, Math.round((tMs / TOTAL_MS) * 100));
     const secLeft = Math.max(0, Math.ceil((TOTAL_MS - tMs) / 1000));
     if (progFill) progFill.style.width = pct + '%';
-    if (statusEl) statusEl.textContent = 'Recording slide ' + (idx + 1) + ' of ' + slides.length + ' · ' + secLeft + 's left';
+    if (statusEl) {
+      statusEl.textContent = labelVerb === 'Encoding'
+        ? 'Encoding slide ' + (idx + 1) + ' of ' + slides.length + ' · ' + pct + '%'
+        : 'Recording slide ' + (idx + 1) + ' of ' + slides.length + ' · ' + secLeft + 's left';
+    }
   };
 
-  drawComposedFrame(0);
+  // Primary path: WebCodecs constant-30fps H.264 MP4 with 1s IDR keyframes & offline AAC (Instagram/iOS-grade!)
+  const wcVideoCfg = await pickWebCodecsVideoConfig(recW, recH, isTouchMobile ? 2_800_000 : 5_500_000);
+  if (wcVideoCfg && !canceled) {
+    let vEnc = null, aEnc = null;
+    try {
+      const aacBuf = wantSound ? await renderOfflineAacBuffer(slides.length, SLIDE_MS, 44100) : null;
+      const hasWcAudio = Boolean(aacBuf);
+      const muxer = new Mp4Muxer.Muxer({
+        target: new Mp4Muxer.ArrayBufferTarget(),
+        video: { codec: 'avc', width: recW, height: recH },
+        audio: hasWcAudio ? { codec: 'aac', numberOfChannels: 2, sampleRate: 44100 } : undefined,
+        fastStart: 'in-memory',
+        firstTimestampBehavior: 'offset',
+      });
+
+      let encErr = null;
+      vEnc = new VideoEncoder({
+        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+        error: (e) => { encErr = e || new Error('VideoEncoder failed'); },
+      });
+      vEnc.configure(wcVideoCfg);
+
+      if (hasWcAudio) {
+        aEnc = new AudioEncoder({
+          output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+          error: (e) => { encErr = e || new Error('AudioEncoder failed'); },
+        });
+        aEnc.configure({ codec: 'mp4a.40.2', numberOfChannels: 2, sampleRate: 44100, bitrate: 128_000 });
+        const ch0 = aacBuf.getChannelData(0), ch1 = aacBuf.getChannelData(1);
+        const chunkFrames = 1024;
+        for (let off = 0; off < aacBuf.length; off += chunkFrames) {
+          const nFrames = Math.min(chunkFrames, aacBuf.length - off);
+          const planar = new Float32Array(nFrames * 2);
+          planar.set(ch0.subarray(off, off + nFrames), 0);
+          planar.set(ch1.subarray(off, off + nFrames), nFrames);
+          const ad = new AudioData({
+            format: 'f32-planar',
+            sampleRate: 44100,
+            numberOfFrames: nFrames,
+            numberOfChannels: 2,
+            timestamp: Math.round((off / 44100) * 1_000_000),
+            data: planar,
+          });
+          aEnc.encode(ad);
+          ad.close();
+        }
+        await aEnc.flush();
+        aEnc.close();
+        aEnc = null;
+      }
+
+      for (let f = 0; f < TOTAL_FRAMES; f++) {
+        if (canceled || encErr) break;
+        const tMs = (f / FPS) * 1000;
+        drawComposedFrame(tMs, 'Encoding');
+        const tsUs = Math.round((f * 1_000_000) / FPS);
+        const durUs = Math.round(1_000_000 / FPS);
+        const vf = new VideoFrame(previewCanvas, { timestamp: tsUs, duration: durUs });
+        vEnc.encode(vf, { keyFrame: f % FPS === 0 });
+        vf.close();
+        if (vEnc.encodeQueueSize > 8 || f % 4 === 0) {
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+      if (encErr) throw encErr;
+      if (canceled) {
+        try { vEnc.close(); } catch {}
+        finishCleanup();
+        storyRecStopFn = null;
+        return;
+      }
+      await vEnc.flush();
+      vEnc.close();
+      vEnc = null;
+      muxer.finalize();
+      finishCleanup();
+      storyRecStopFn = null;
+      finalizeVideoBlob(new Blob([muxer.target.buffer], { type: 'video/mp4' }), 'video/mp4', false, hasWcAudio);
+      return;
+    } catch {
+      try { if (vEnc) vEnc.close(); } catch {}
+      try { if (aEnc) aEnc.close(); } catch {}
+      // Fall cleanly through to MediaRecorder fallback below
+    }
+  }
+
+  // Fallback path: DOM-attached MediaRecorder (for browsers without WebCodecs H.264)
+  if (typeof MediaRecorder === 'undefined' || typeof previewCanvas.captureStream !== 'function') {
+    finishCleanup();
+    storyRecStopFn = null;
+    if (statusEl) statusEl.textContent = 'Video recording is not supported in this browser. Use "This card only (PNG)" instead.';
+    return;
+  }
+
+  let audioSetup = wantSound ? buildOfflineStoryAudio(slides.length, SLIDE_MS) : null;
+  if (audioSetup) audioCleanup = audioSetup.cleanup;
+
+  const videoStream = previewCanvas.captureStream(30);
+  const videoTrack = videoStream.getVideoTracks()[0] || null;
+  const combinedStream = new MediaStream(videoStream.getVideoTracks());
+  if (audioSetup?.audioTrack) combinedStream.addTrack(audioSetup.audioTrack);
+
+  let usedAudio = Boolean(audioSetup?.audioTrack);
+  let spec = pickStoryRecorderSpec(usedAudio);
+  const createRec = (stream, s) => {
+    const opts = { videoBitsPerSecond: isTouchMobile ? 2_600_000 : 5_500_000 };
+    if (s && s.mime) opts.mimeType = s.mime;
+    return new MediaRecorder(stream, opts);
+  };
+
+  try {
+    recorder = createRec(combinedStream, spec);
+  } catch {
+    if (audioCleanup) { audioCleanup(); audioCleanup = null; }
+    usedAudio = false;
+    spec = pickStoryRecorderSpec(false);
+    try {
+      recorder = createRec(videoStream, spec);
+    } catch (e2) {
+      finishCleanup();
+      storyRecStopFn = null;
+      if (statusEl) statusEl.textContent = 'Could not start video encoder: ' + (e2?.message || e2);
+      return;
+    }
+  }
+
+  const chunks = [];
+  let recorderErrored = false;
+  recorder.onerror = () => {
+    recorderErrored = true;
+    finishCleanup();
+    storyRecStopFn = null;
+    if (!canceled && usedAudio && !forceVideoOnly) {
+      if (statusEl) statusEl.textContent = 'Retrying video-only for mobile compatibility…';
+      setTimeout(() => startStorySlideshowExport(true), 60);
+    } else if (statusEl) {
+      statusEl.textContent = 'Video encoder error on this browser. Try "This card only (PNG)".';
+    }
+  };
+  recorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+  };
+  recorder.onstop = () => {
+    finishCleanup();
+    storyRecStopFn = null;
+    if (canceled || recorderErrored) return;
+    const rawMime = recorder.mimeType || spec?.mime || 'video/mp4';
+    const isWebm = /webm/i.test(rawMime) && !/mp4/i.test(rawMime);
+    const cleanMime = isWebm ? 'video/webm' : 'video/mp4';
+    const rawBlob = new Blob(chunks, { type: cleanMime });
+
+    if (rawBlob.size < 8192 && usedAudio && !forceVideoOnly) {
+      if (statusEl) statusEl.textContent = 'Retrying video-only for mobile compatibility…';
+      setTimeout(() => startStorySlideshowExport(true), 60);
+      return;
+    }
+    if (rawBlob.size < 1024) {
+      if (statusEl) statusEl.textContent = 'Browser returned an empty video. Use "This card only (PNG)" or Desktop app.';
+      return;
+    }
+    finalizeVideoBlob(rawBlob, cleanMime, isWebm, usedAudio);
+  };
+
+  drawComposedFrame(0, 'Recording');
   const startAt = performance.now();
   let lastDrawAt = startAt;
-  // Calling recorder.start() without timeslice fixes iOS Safari WebKit MP4 chunk muxing
   recorder.start();
   const stepVideo = (now) => {
     if (canceled || recorderErrored) return;
     const elapsedMs = now - startAt;
     if (now - lastDrawAt >= 30 || elapsedMs >= TOTAL_MS) {
       lastDrawAt = now;
-      drawComposedFrame(elapsedMs);
+      drawComposedFrame(elapsedMs, 'Recording');
+      if (videoTrack && typeof videoTrack.requestFrame === 'function') {
+        try { videoTrack.requestFrame(); } catch {}
+      }
     }
     if (elapsedMs >= TOTAL_MS) {
       rafId = 0;
@@ -2176,6 +2323,30 @@ function createAmbientGraph(ctx, destNode) {
   return { master, echo, lfo, oscs, playNote };
 }
 
+function scheduleStorySoundGraph(rCtx, destNode, slideCount, slideMs) {
+  const g = createAmbientGraph(rCtx, destNode);
+  const totalSec = (slideCount * slideMs) / 1000;
+  const t0 = rCtx.currentTime;
+  g.master.gain.setValueAtTime(0.0001, t0);
+  g.master.gain.linearRampToValueAtTime(0.45, t0 + 0.35);
+  if (totalSec > 0.6) {
+    g.master.gain.setValueAtTime(0.45, t0 + totalSec - 0.5);
+    g.master.gain.linearRampToValueAtTime(0.0001, t0 + totalSec);
+  }
+  for (let s = 0; s < slideCount; s++) {
+    const m = AMBIENT_MODES[s % AMBIENT_MODES.length];
+    const slideSec = (s * slideMs) / 1000;
+    if (s > 0) {
+      g.oscs.forEach((o, i) => {
+        try { o.frequency.exponentialRampToValueAtTime(m.pad[i % m.pad.length], t0 + slideSec + 0.9); } catch {}
+      });
+    }
+    g.playNote(m.notes[m.notes.length - 2], 0.068, 2.1, t0 + slideSec + 0.06);
+    g.playNote(m.notes[(s * 3 + 1) % m.notes.length], 0.062, 2.0, t0 + slideSec + 1.15);
+  }
+  return g;
+}
+
 function buildOfflineStoryAudio(slideCount, slideMs) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx || typeof MediaStreamAudioDestinationNode === 'undefined') return null;
@@ -2186,26 +2357,7 @@ function buildOfflineStoryAudio(slideCount, slideMs) {
       return null;
     }
     const dest = rCtx.createMediaStreamDestination();
-    const g = createAmbientGraph(rCtx, dest);
-    const totalSec = (slideCount * slideMs) / 1000;
-    const t0 = rCtx.currentTime;
-    g.master.gain.setValueAtTime(0.0001, t0);
-    g.master.gain.linearRampToValueAtTime(0.45, t0 + 0.35);
-    if (totalSec > 0.6) {
-      g.master.gain.setValueAtTime(0.45, t0 + totalSec - 0.5);
-      g.master.gain.linearRampToValueAtTime(0.0001, t0 + totalSec);
-    }
-    for (let s = 0; s < slideCount; s++) {
-      const m = AMBIENT_MODES[s % AMBIENT_MODES.length];
-      const slideSec = (s * slideMs) / 1000;
-      if (s > 0) {
-        g.oscs.forEach((o, i) => {
-          try { o.frequency.exponentialRampToValueAtTime(m.pad[i % m.pad.length], t0 + slideSec + 0.9); } catch {}
-        });
-      }
-      g.playNote(m.notes[m.notes.length - 2], 0.068, 2.1, t0 + slideSec + 0.06);
-      g.playNote(m.notes[(s * 3 + 1) % m.notes.length], 0.062, 2.0, t0 + slideSec + 1.15);
-    }
+    const g = scheduleStorySoundGraph(rCtx, dest, slideCount, slideMs);
     if (rCtx.state === 'suspended') rCtx.resume().catch(() => {});
     return {
       audioTrack: dest.stream.getAudioTracks()[0] || null,

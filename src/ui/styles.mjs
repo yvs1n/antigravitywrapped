@@ -648,6 +648,11 @@ html.desktop-wide #stage {
   opacity: 1 !important;
   transform: none !important;
 }
+.exporting-png .frame,
+.exporting-png #bars i,
+.exporting-png #bars b {
+  transition: none !important;
+}
 .exporting-png .card.on {
   opacity: 1 !important;
   visibility: visible !important;

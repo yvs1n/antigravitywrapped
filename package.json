@@ -32,5 +32,8 @@
     "analytics",
     "local-first",
     "privacy"
-  ]
+  ],
+  "dependencies": {
+    "mp4-muxer": "^5.2.2"
+  }
 }
