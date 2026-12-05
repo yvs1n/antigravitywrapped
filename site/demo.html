@@ -622,6 +622,18 @@ html.desktop-wide #stage {
 .exporting-png .theme-bar {
   display: none !important;
 }
+.exporting-png .card,
+.exporting-png .on .in,
+.exporting-png .on .dial line {
+  transition: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+.exporting-png .card.on {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
 
 /* Card 5 projects */
 .c5-top { top: 236px; }
@@ -2889,8 +2901,8 @@ async function renderCardPngCanvas() {
   }
 }
 
-// Pre-bake transparent 1080x1920 DOM/SVG text overlays across every slide for silky 30fps video compositing
-async function captureAllCardOverlays() {
+// Pre-bake transparent DOM/SVG text overlays across every slide for silky 30fps video compositing
+async function captureAllCardOverlays(targetW = 1080, targetH = 1920) {
   if (document.fonts && document.fonts.ready) {
     try { await document.fonts.ready; } catch {}
   }
@@ -2899,18 +2911,23 @@ async function captureAllCardOverlays() {
   const prevLocked = cards.map(c => c.classList.contains('quiz-locked'));
   const restore = freezeStageForPortraitCapture();
   const overlays = [];
+  const scaleFactor = targetW / 1080;
   try {
     for (let idx = 0; idx < cards.length; idx++) {
       const c = cards[idx];
       cards.forEach((node, k) => node.classList.toggle('on', k === idx));
       c.classList.remove('quiz-locked');
       fitText();
-      const o = stage.getBoundingClientRect(), s = o.width / 1080;
       c.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch {} });
       c.querySelectorAll('.cnt').forEach(el => { el.textContent = F[el.dataset.f](+el.dataset.v); });
+      void c.offsetHeight;
+      await new Promise(r => requestAnimationFrame(r));
+      const o = stage.getBoundingClientRect(), s = o.width / 1080;
       const ov = document.createElement('canvas');
-      ov.width = 1080; ov.height = 1920;
-      paintDomElementsOnto(ov.getContext('2d'), o, s, c);
+      ov.width = targetW; ov.height = targetH;
+      const ovCtx = ov.getContext('2d');
+      if (scaleFactor !== 1) ovCtx.scale(scaleFactor, scaleFactor);
+      paintDomElementsOnto(ovCtx, o, s, c);
       overlays.push(ov);
     }
     return overlays;
@@ -3090,7 +3107,7 @@ function drawRoundedBar(ctx, x, y, w, h, r) {
   ctx.fill();
 }
 
-async function startStorySlideshowExport() {
+async function startStorySlideshowExport(forceVideoOnly = false) {
   if (!DATA || !cards.length) return;
   stopActiveStoryRecorder();
   revokeStoryVideoUrl();
@@ -3107,6 +3124,13 @@ async function startStorySlideshowExport() {
   const nativeBtn = document.getElementById('btn-story-native-share');
 
   if (!exportView || !previewCanvas) return;
+  const isTouchMobile = innerWidth <= 768 || navigator.maxTouchPoints > 1;
+  const recW = isTouchMobile ? 720 : 1080;
+  const recH = isTouchMobile ? 1280 : 1920;
+  const scaleFactor = recW / 1080;
+  previewCanvas.width = recW;
+  previewCanvas.height = recH;
+
   if (chooser) chooser.hidden = true;
   exportView.hidden = false;
   previewCanvas.hidden = false;
@@ -3145,7 +3169,7 @@ async function startStorySlideshowExport() {
   };
 
   try {
-    overlays = await captureAllCardOverlays();
+    overlays = await captureAllCardOverlays(recW, recH);
   } catch (err) {
     finishCleanup();
     if (statusEl) statusEl.textContent = 'Could not capture slides: ' + (err?.message || err);
@@ -3159,24 +3183,23 @@ async function startStorySlideshowExport() {
   const SLIDE_MS = 2500;
   const TRANS_MS = 460;
   const TOTAL_MS = overlays.length * SLIDE_MS;
-  const includeSound = Boolean(document.getElementById('chk-story-sound')?.checked);
+  const wantSound = !forceVideoOnly && Boolean(document.getElementById('chk-story-sound')?.checked);
 
-  const recCanvas = document.createElement('canvas');
-  recCanvas.width = 1080; recCanvas.height = 1920;
-  const rCtx = recCanvas.getContext('2d');
-  const pCtx = previewCanvas.getContext('2d');
+  // Record straight off the visible DOM-attached previewCanvas (required by iOS Safari WebKit captureStream)
+  const rCtx = previewCanvas.getContext('2d');
   const grainPat = rCtx.createPattern(grainTile, 'repeat');
 
-  let audioSetup = includeSound ? buildOfflineStoryAudio(overlays.length, SLIDE_MS) : null;
+  let audioSetup = wantSound ? buildOfflineStoryAudio(overlays.length, SLIDE_MS) : null;
   if (audioSetup) audioCleanup = audioSetup.cleanup;
 
-  const videoStream = recCanvas.captureStream(30);
+  const videoStream = previewCanvas.captureStream(30);
   const combinedStream = new MediaStream(videoStream.getVideoTracks());
   if (audioSetup?.audioTrack) combinedStream.addTrack(audioSetup.audioTrack);
 
-  let spec = pickStoryRecorderSpec(Boolean(audioSetup?.audioTrack));
+  let usedAudio = Boolean(audioSetup?.audioTrack);
+  let spec = pickStoryRecorderSpec(usedAudio);
   const createRec = (stream, s) => {
-    const opts = { videoBitsPerSecond: 5_500_000 };
+    const opts = { videoBitsPerSecond: isTouchMobile ? 3_800_000 : 5_500_000 };
     if (s && s.mime) opts.mimeType = s.mime;
     return new MediaRecorder(stream, opts);
   };
@@ -3185,6 +3208,7 @@ async function startStorySlideshowExport() {
     recorder = createRec(combinedStream, spec);
   } catch {
     if (audioCleanup) { audioCleanup(); audioCleanup = null; }
+    usedAudio = false;
     spec = pickStoryRecorderSpec(false);
     try {
       recorder = createRec(videoStream, spec);
@@ -3196,16 +3220,41 @@ async function startStorySlideshowExport() {
   }
 
   const chunks = [];
+  let recorderErrored = false;
+  recorder.onerror = () => {
+    recorderErrored = true;
+    finishCleanup();
+    if (!canceled && usedAudio && !forceVideoOnly) {
+      if (statusEl) statusEl.textContent = 'Retrying video-only for mobile compatibility…';
+      setTimeout(() => startStorySlideshowExport(true), 60);
+    } else if (statusEl) {
+      statusEl.textContent = 'Video encoder error on this browser. Try "This card only (PNG)".';
+    }
+  };
   recorder.ondataavailable = (ev) => {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
   };
   recorder.onstop = () => {
     finishCleanup();
     storyRecStopFn = null;
-    if (canceled) return;
-    const outMime = recorder.mimeType || spec?.mime || 'video/mp4';
-    const isWebm = /webm/i.test(outMime) && !/mp4/i.test(outMime);
-    storyVideoBlob = new Blob(chunks, { type: outMime });
+    if (canceled || recorderErrored) return;
+    const rawMime = recorder.mimeType || spec?.mime || 'video/mp4';
+    const isWebm = /webm/i.test(rawMime) && !/mp4/i.test(rawMime);
+    const cleanMime = isWebm ? 'video/webm' : 'video/mp4';
+    const rawBlob = new Blob(chunks, { type: cleanMime });
+
+    // If audio track caused mobile WebKit to emit an empty/truncated container, retry cleanly without audio once
+    if (rawBlob.size < 8192 && usedAudio && !forceVideoOnly) {
+      if (statusEl) statusEl.textContent = 'Retrying video-only for mobile compatibility…';
+      setTimeout(() => startStorySlideshowExport(true), 60);
+      return;
+    }
+    if (rawBlob.size < 1024) {
+      if (statusEl) statusEl.textContent = 'Browser returned an empty video. Use "This card only (PNG)" or Desktop app.';
+      return;
+    }
+
+    storyVideoBlob = rawBlob;
     storyVideoUrl = URL.createObjectURL(storyVideoBlob);
     storyVideoName = 'antigravity-wrapped-' + (DATA.year || '2026') + '-story.' + (isWebm ? 'webm' : 'mp4');
 
@@ -3222,19 +3271,20 @@ async function startStorySlideshowExport() {
     if (nativeBtn) {
       let canNativeShare = false;
       try {
-        const testFile = new File([storyVideoBlob], storyVideoName, { type: storyVideoBlob.type || 'video/mp4' });
+        const testFile = new File([storyVideoBlob], storyVideoName, { type: cleanMime });
         canNativeShare = Boolean(window.isSecureContext && navigator.share && (!navigator.canShare || navigator.canShare({ files: [testFile] })));
       } catch {}
       nativeBtn.hidden = !canNativeShare;
+      if (dlLink) dlLink.className = canNativeShare ? 'share-like' : 'img-save-link';
     }
     if (progFill) progFill.style.width = '100%';
     if (actionsLive) actionsLive.hidden = true;
     if (actionsDone) actionsDone.hidden = false;
     const mb = (storyVideoBlob.size / (1024 * 1024)).toFixed(1);
-    if (statusEl) statusEl.textContent = 'Ready · ' + Math.round(TOTAL_MS / 1000) + 's ' + (isWebm ? 'WebM' : 'MP4') + ' · ' + mb + ' MB';
+    if (statusEl) statusEl.textContent = 'Ready · ' + Math.round(TOTAL_MS / 1000) + 's ' + (isWebm ? 'WebM' : 'MP4') + (usedAudio ? ' + audio' : '') + ' · ' + mb + ' MB';
   };
 
-  if (gl) { cv.width = 540; cv.height = 960; }
+  if (gl) { cv.width = isTouchMobile ? 360 : 540; cv.height = isTouchMobile ? 640 : 960; }
   const shaderT0 = performance.now();
   const drawComposedFrame = (elapsedMs) => {
     const tMs = Math.max(0, Math.min(TOTAL_MS, elapsedMs));
@@ -3248,23 +3298,25 @@ async function startStorySlideshowExport() {
       sB = idx;
       paint(shaderT0 + tMs, tr);
       rCtx.imageSmoothingEnabled = true;
-      rCtx.drawImage(cv, 0, 0, 1080, 1920);
+      rCtx.drawImage(cv, 0, 0, recW, recH);
     } else {
-      rCtx.drawImage(drawWrappedCardToCanvas(DATA, idx, redactNames), 0, 0, 1080, 1920);
+      rCtx.drawImage(drawWrappedCardToCanvas(DATA, idx, redactNames), 0, 0, recW, recH);
     }
 
     if (idx > 0 && u < 1) {
       rCtx.save();
       rCtx.globalAlpha = 1 - tr;
-      rCtx.drawImage(overlays[idx - 1], 0, -14 * tr);
+      rCtx.drawImage(overlays[idx - 1], 0, -14 * tr * scaleFactor);
       rCtx.globalAlpha = tr;
-      rCtx.drawImage(overlays[idx], 0, (1 - tr) * 18);
+      rCtx.drawImage(overlays[idx], 0, (1 - tr) * 18 * scaleFactor);
       rCtx.restore();
     } else {
       rCtx.drawImage(overlays[idx], 0, 0);
     }
 
-    // Animated 9:16 top story progress pills across all slides
+    // Animated 9:16 top story progress pills scaled proportionally to recW/recH
+    rCtx.save();
+    if (scaleFactor !== 1) rCtx.scale(scaleFactor, scaleFactor);
     const gap = 8, marginX = 32, totalW = 1080 - marginX * 2;
     const barW = (totalW - gap * (overlays.length - 1)) / overlays.length;
     for (let k = 0; k < overlays.length; k++) {
@@ -3277,15 +3329,15 @@ async function startStorySlideshowExport() {
         drawRoundedBar(rCtx, bx, 30, Math.max(5, barW * fillRatio), 5, 2.5);
       }
     }
+    rCtx.restore();
 
     if (grainPat) {
       rCtx.save();
-      rCtx.scale(1.5, 1.5);
+      rCtx.scale(1.5 * scaleFactor, 1.5 * scaleFactor);
       rCtx.fillStyle = grainPat;
       rCtx.fillRect(0, 0, 720, 1280);
       rCtx.restore();
     }
-    if (pCtx) pCtx.drawImage(recCanvas, 0, 0, 540, 960);
 
     const pct = Math.min(99, Math.round((tMs / TOTAL_MS) * 100));
     const secLeft = Math.max(0, Math.ceil((TOTAL_MS - tMs) / 1000));
@@ -3295,9 +3347,10 @@ async function startStorySlideshowExport() {
 
   drawComposedFrame(0);
   const startAt = performance.now();
-  recorder.start(250);
+  // Calling recorder.start() without timeslice fixes iOS Safari WebKit MP4 chunk muxing
+  recorder.start();
   timerId = setInterval(() => {
-    if (canceled) {
+    if (canceled || recorderErrored) {
       clearInterval(timerId);
       timerId = null;
       return;

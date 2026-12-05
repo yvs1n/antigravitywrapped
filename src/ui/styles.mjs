@@ -640,6 +640,18 @@ html.desktop-wide #stage {
 .exporting-png .theme-bar {
   display: none !important;
 }
+.exporting-png .card,
+.exporting-png .on .in,
+.exporting-png .on .dial line {
+  transition: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+.exporting-png .card.on {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
 
 /* Card 5 projects */
 .c5-top { top: 236px; }
