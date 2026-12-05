@@ -77,30 +77,42 @@ function createDatePartsExtractor(timeZone) {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
+    minute: '2-digit',
     hourCycle: 'h23',
-    weekday: 'short',
   });
 
-  const weekdayIndexMap = new Map(WEEKDAY_NAMES.map((name, idx) => [name, idx]));
+  // Cache local UTC offset per 15-minute bucket (modern IANA DST shifts align to 15m/30m/60m boundaries)
+  const offsetBucketCache = new Map();
+  const getOffsetMs = (ms) => {
+    const bucket = Math.floor(ms / 900_000);
+    let offsetMs = offsetBucketCache.get(bucket);
+    if (offsetMs !== undefined) return offsetMs;
 
-  return (ms) => {
-    const parts = dtf.formatToParts(new Date(ms));
-    let year = 0;
-    let month = 1;
-    let day = 1;
-    let hour = 0;
-    let weekday = 0;
-
+    const sampleMs = bucket * 900_000;
+    const parts = dtf.formatToParts(new Date(sampleMs));
+    let year = 0, month = 1, day = 1, hour = 0, minute = 0;
     for (const part of parts) {
       if (part.type === 'year') year = Number(part.value);
       else if (part.type === 'month') month = Number(part.value);
       else if (part.type === 'day') day = Number(part.value);
       else if (part.type === 'hour') hour = Number(part.value) % 24;
-      else if (part.type === 'weekday') weekday = weekdayIndexMap.get(part.value) ?? 0;
+      else if (part.type === 'minute') minute = Number(part.value);
     }
+    offsetMs = Date.UTC(year, month - 1, day, hour, minute) - sampleMs;
+    if (offsetBucketCache.size > 4096) offsetBucketCache.clear();
+    offsetBucketCache.set(bucket, offsetMs);
+    return offsetMs;
+  };
 
-    const mm = String(month).padStart(2, '0');
-    const dd = String(day).padStart(2, '0');
+  return (ms) => {
+    const d = new Date(ms + getOffsetMs(ms));
+    const year = d.getUTCFullYear();
+    const month = d.getUTCMonth() + 1;
+    const day = d.getUTCDate();
+    const hour = d.getUTCHours();
+    const weekday = d.getUTCDay();
+    const mm = month < 10 ? '0' + month : String(month);
+    const dd = day < 10 ? '0' + day : String(day);
     return {
       year,
       month,

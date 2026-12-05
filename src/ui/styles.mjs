@@ -130,12 +130,12 @@ body {
   transform-origin: 50% 50%;
   overflow: hidden;
   background: var(--card);
-  box-shadow: 0 50px 140px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.54);
 }
 
 html:not(.desktop-wide):not(.shot) #stage {
   border-radius: 44px;
-  box-shadow: 0 64px 160px rgba(0, 0, 0, 0.72), 0 0 0 2.5px rgb(255 255 255 / 0.16);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.56), 0 0 0 2px rgb(255 255 255 / 0.16);
 }
 
 .shot #stage {
@@ -203,7 +203,7 @@ html.desktop-wide #stage {
   inset: 0;
   z-index: 8;
   pointer-events: none;
-  background-size: 600px 600px;
+  background-size: 384px 384px;
 }
 
 #bars {
@@ -320,10 +320,8 @@ html.desktop-wide #stage {
   scrollbar-width: none;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgb(14 17 24 / 0.82);
+  background: rgb(14 17 26 / 0.90);
   border: 1px solid rgb(255 255 255 / 0.14);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 #share, .share-like {
@@ -428,10 +426,8 @@ html.desktop-wide #stage {
   min-height: 38px;
   padding: 0 14px 0 11px;
   border-radius: 999px;
-  background: rgb(14 17 24 / 0.82);
+  background: rgb(14 17 26 / 0.90);
   border: 1px solid rgb(255 255 255 / 0.14);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   color: var(--ice);
   font-family: var(--font-ui);
   font-size: 13px;
@@ -570,9 +566,7 @@ html.desktop-wide #stage {
   pointer-events: auto;
   padding: 28px 30px;
   border-radius: 26px;
-  background: rgb(14 17 24 / 0.64);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgb(14 17 26 / 0.88);
   border: 1px solid rgb(255 255 255 / 0.16);
   transition: opacity 0.36s ease, transform 0.36s ease;
 }
@@ -1061,7 +1055,7 @@ html.desktop-wide .cols {
 }
 
 /* CSS fallback when WebGL2 is missing */
-.nogl .card::before { content: ''; position: absolute; inset: -12%; background: var(--fb); filter: blur(60px); }
+.nogl .card::before { content: ''; position: absolute; inset: 0; background: var(--fb); }
 .nogl .card::after { content: ''; position: absolute; inset: 0; background: var(--fs, none); }
 .nogl .card > * { z-index: 1; }
 
@@ -1337,11 +1331,9 @@ html.desktop-wide:has(#stage:not([hidden])) #bg-silk {
   max-width: 500px;
   padding: 36px 32px;
   border-radius: 20px;
-  background: rgb(14 17 24 / 0.86);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgb(14 17 26 / 0.94);
   border: 1px solid rgb(255 255 255 / 0.12);
-  box-shadow: 0 32px 80px rgb(0 0 0 / 0.6);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.55);
 }
 .loading-foot {
   margin-top: 20px;

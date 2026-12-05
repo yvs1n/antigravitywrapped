@@ -5,44 +5,24 @@ import { parseAllTranscripts } from './parse-transcripts.mjs';
 import { assertNoSensitiveFields } from './sanitize.mjs';
 
 /**
- * Generates a complete, privacy-verified Antigravity Wrapped summary from local data.
- * Performs zero network calls and never reads prompt/thinking/code text.
- *
- * @param {{
- *   year?: number | 'all',
- *   dataDir?: string,
- *   timeZone?: string,
- *   redactProjects?: boolean,
- *   nowMs?: number
- * }} [options]
+ * Scans local Antigravity DB + transcript files once so year/redaction re-aggregations avoid repeat disk I/O.
+ * @param {{ dataDir?: string }} [options]
  */
-export async function generateWrappedStats(options = {}) {
+export async function scanWrappedSource(options = {}) {
   const discovery = discoverAntigravityData({
     dataDir: options.dataDir,
   });
 
   if (!discovery.found) {
-    const empty = aggregateWrappedMetrics({
+    return {
+      found: false,
+      dbAvailable: false,
+      transcriptFilesScanned: 0,
+      malformedLines: 0,
+      skippedOversizedLines: 0,
       dbConversations: new Map(),
       transcripts: new Map(),
-      year: options.year,
-      timeZone: options.timeZone,
-      redactProjects: options.redactProjects,
-      nowMs: options.nowMs,
-    });
-
-    const payload = {
-      ...empty,
-      sourceStatus: {
-        dataFound: false,
-        sqliteAvailable: false,
-        transcriptFilesScanned: 0,
-        malformedLines: 0,
-        skippedOversizedLines: 0,
-      },
     };
-    assertNoSensitiveFields(payload);
-    return payload;
   }
 
   const [dbResult, transcriptResult] = await Promise.all([
@@ -50,9 +30,36 @@ export async function generateWrappedStats(options = {}) {
     parseAllTranscripts(discovery.transcripts),
   ]);
 
-  const metrics = aggregateWrappedMetrics({
+  return {
+    found: true,
+    dbAvailable: dbResult.available,
+    transcriptFilesScanned: discovery.transcripts.length,
+    malformedLines: transcriptResult.malformedLines,
+    skippedOversizedLines: transcriptResult.skippedOversizedLines,
     dbConversations: dbResult.conversations,
     transcripts: transcriptResult.transcripts,
+  };
+}
+
+/**
+ * Generates a complete, privacy-verified Antigravity Wrapped summary from local data or a pre-scanned source.
+ * Performs zero network calls and never reads prompt/thinking/code text.
+ *
+ * @param {{
+ *   year?: number | 'all',
+ *   dataDir?: string,
+ *   timeZone?: string,
+ *   redactProjects?: boolean,
+ *   nowMs?: number,
+ *   preScanned?: Awaited<ReturnType<typeof scanWrappedSource>>
+ * }} [options]
+ */
+export async function generateWrappedStats(options = {}) {
+  const source = options.preScanned || (await scanWrappedSource({ dataDir: options.dataDir }));
+
+  const metrics = aggregateWrappedMetrics({
+    dbConversations: source.dbConversations,
+    transcripts: source.transcripts,
     year: options.year,
     timeZone: options.timeZone,
     redactProjects: options.redactProjects,
@@ -62,11 +69,11 @@ export async function generateWrappedStats(options = {}) {
   const payload = {
     ...metrics,
     sourceStatus: {
-      dataFound: true,
-      sqliteAvailable: dbResult.available,
-      transcriptFilesScanned: discovery.transcripts.length,
-      malformedLines: transcriptResult.malformedLines,
-      skippedOversizedLines: transcriptResult.skippedOversizedLines,
+      dataFound: Boolean(source.found),
+      sqliteAvailable: Boolean(source.dbAvailable),
+      transcriptFilesScanned: source.transcriptFilesScanned,
+      malformedLines: source.malformedLines,
+      skippedOversizedLines: source.skippedOversizedLines,
     },
   };
 

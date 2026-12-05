@@ -3,7 +3,7 @@ import readline from 'node:readline';
 import { sanitizeLabel } from './sanitize.mjs';
 
 const DEFAULT_MAX_LINE_BYTES = 10 * 1024 * 1024; // 10 MB per JSONL line safety cap
-const DEFAULT_CONCURRENCY = 16;
+const DEFAULT_CONCURRENCY = 8;
 
 /**
  * Safely converts a candidate counter to a non-negative finite integer.
@@ -41,7 +41,7 @@ export async function parseTranscriptFile(filePath, options = {}) {
   let malformedLines = 0;
   let skippedOversizedLines = 0;
 
-  const stream = fs.createReadStream(filePath, { encoding: 'utf8' });
+  const stream = fs.createReadStream(filePath, { encoding: 'utf8', highWaterMark: 64 * 1024 });
   const rl = readline.createInterface({
     input: stream,
     crlfDelay: Infinity,
@@ -50,7 +50,7 @@ export async function parseTranscriptFile(filePath, options = {}) {
   try {
     for await (const line of rl) {
       if (!line || !line.trim()) continue;
-      if (Buffer.byteLength(line, 'utf8') > maxLineBytes) {
+      if (line.length > maxLineBytes || (line.length * 3 > maxLineBytes && Buffer.byteLength(line, 'utf8') > maxLineBytes)) {
         skippedOversizedLines += 1;
         continue;
       }

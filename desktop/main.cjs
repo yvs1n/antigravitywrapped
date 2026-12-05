@@ -240,6 +240,8 @@ async function runUpdateCheck(win) {
   }
 }
 let selectedDataDir = null;
+let cachedSourceKey = null;
+let cachedSourcePromise = null;
 
 // Ephemeral encrypted web one-time drop tracking (Cloudflare Worker + Durable Object)
 let activeDropId = null;
@@ -377,6 +379,7 @@ function createMainWindow() {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
+      backgroundThrottling: true,
       spellcheck: false,
     },
   });
@@ -415,10 +418,20 @@ app.whenReady().then(() => {
 
   ipcMain.handle('wrapped:getStats', async (_event, options = {}) => {
     const core = await loadCoreEngine();
+    const resolvedDir = typeof options.dataDir === 'string' && options.dataDir ? options.dataDir : selectedDataDir || undefined;
+    const cacheKey = resolvedDir || '__default__';
+    if (!cachedSourcePromise || cachedSourceKey !== cacheKey || options.refresh) {
+      cachedSourceKey = cacheKey;
+      cachedSourcePromise = typeof core.scanWrappedSource === 'function'
+        ? core.scanWrappedSource({ dataDir: resolvedDir })
+        : Promise.resolve(null);
+    }
+    const preScanned = await cachedSourcePromise;
     const safeOpts = {
       year: options.year === 'all' ? 'all' : Number.isFinite(Number(options.year)) ? Number(options.year) : undefined,
       redactProjects: Boolean(options.redactProjects),
-      dataDir: typeof options.dataDir === 'string' && options.dataDir ? options.dataDir : selectedDataDir || undefined,
+      dataDir: resolvedDir,
+      preScanned: preScanned || undefined,
     };
     return core.generateWrappedStats(safeOpts);
   });
@@ -431,6 +444,8 @@ app.whenReady().then(() => {
     });
     if (result.canceled || !result.filePaths[0]) return null;
     selectedDataDir = result.filePaths[0];
+    cachedSourceKey = null;
+    cachedSourcePromise = null;
     return selectedDataDir;
   });
 
@@ -601,6 +616,8 @@ app.whenReady().then(() => {
             });
             if (!result.canceled && result.filePaths[0]) {
               selectedDataDir = result.filePaths[0];
+              cachedSourceKey = null;
+              cachedSourcePromise = null;
               sendAction(targetWin, { type: 'set-folder', dataDir: selectedDataDir });
             }
           },
@@ -700,10 +717,14 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  cachedSourceKey = null;
+  cachedSourcePromise = null;
   stopPhoneShareDrop();
 });
 
 app.on('window-all-closed', () => {
+  cachedSourceKey = null;
+  cachedSourcePromise = null;
   stopPhoneShareDrop();
   if (process.platform !== 'darwin') {
     app.quit();

@@ -142,15 +142,10 @@ export function discoverAntigravityData(options = {}) {
     }
 
     for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
       if (!SAFE_CONVERSATION_ID_RE.test(entry.name)) continue;
 
-      const convDir = resolveInsideRoot(rootRealPath, path.join(brainDir, entry.name));
-      if (!convDir) continue;
-
-      const transcriptCandidate = path.join(convDir, '.system_generated', 'logs', 'transcript.jsonl');
-      if (!fs.existsSync(transcriptCandidate)) continue;
-
+      const transcriptCandidate = path.join(brainDir, entry.name, '.system_generated', 'logs', 'transcript.jsonl');
       const safeTranscriptPath = resolveInsideRoot(rootRealPath, transcriptCandidate);
       if (!safeTranscriptPath) continue;
 

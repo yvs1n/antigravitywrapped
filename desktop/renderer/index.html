@@ -107,12 +107,12 @@ body {
   transform-origin: 50% 50%;
   overflow: hidden;
   background: var(--card);
-  box-shadow: 0 50px 140px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.54);
 }
 
 html:not(.desktop-wide):not(.shot) #stage {
   border-radius: 44px;
-  box-shadow: 0 64px 160px rgba(0, 0, 0, 0.72), 0 0 0 2.5px rgb(255 255 255 / 0.16);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.56), 0 0 0 2px rgb(255 255 255 / 0.16);
 }
 
 .shot #stage {
@@ -180,7 +180,7 @@ html.desktop-wide #stage {
   inset: 0;
   z-index: 8;
   pointer-events: none;
-  background-size: 600px 600px;
+  background-size: 384px 384px;
 }
 
 #bars {
@@ -297,10 +297,8 @@ html.desktop-wide #stage {
   scrollbar-width: none;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgb(14 17 24 / 0.82);
+  background: rgb(14 17 26 / 0.90);
   border: 1px solid rgb(255 255 255 / 0.14);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 #share, .share-like {
@@ -405,10 +403,8 @@ html.desktop-wide #stage {
   min-height: 38px;
   padding: 0 14px 0 11px;
   border-radius: 999px;
-  background: rgb(14 17 24 / 0.82);
+  background: rgb(14 17 26 / 0.90);
   border: 1px solid rgb(255 255 255 / 0.14);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   color: var(--ice);
   font-family: var(--font-ui);
   font-size: 13px;
@@ -547,9 +543,7 @@ html.desktop-wide #stage {
   pointer-events: auto;
   padding: 28px 30px;
   border-radius: 26px;
-  background: rgb(14 17 24 / 0.64);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgb(14 17 26 / 0.88);
   border: 1px solid rgb(255 255 255 / 0.16);
   transition: opacity 0.36s ease, transform 0.36s ease;
 }
@@ -1038,7 +1032,7 @@ html.desktop-wide .cols {
 }
 
 /* CSS fallback when WebGL2 is missing */
-.nogl .card::before { content: ''; position: absolute; inset: -12%; background: var(--fb); filter: blur(60px); }
+.nogl .card::before { content: ''; position: absolute; inset: 0; background: var(--fb); }
 .nogl .card::after { content: ''; position: absolute; inset: 0; background: var(--fs, none); }
 .nogl .card > * { z-index: 1; }
 
@@ -1314,11 +1308,9 @@ html.desktop-wide:has(#stage:not([hidden])) #bg-silk {
   max-width: 500px;
   padding: 36px 32px;
   border-radius: 20px;
-  background: rgb(14 17 24 / 0.86);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgb(14 17 26 / 0.94);
   border: 1px solid rgb(255 255 255 / 0.12);
-  box-shadow: 0 32px 80px rgb(0 0 0 / 0.6);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.55);
 }
 .loading-foot {
   margin-top: 20px;
@@ -4456,7 +4448,7 @@ const bgCv = document.getElementById('bg-silk');
 let bgGl = null, bgU = {}, bgLastDraw = 0;
 try {
   bgGl = (bgCv && !SHOT && !/[?&]nogl/.test(location.search))
-    ? bgCv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'default' })
+    ? bgCv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' })
     : null;
   if (bgGl) {
     const BG_FS = `#version 300 es
@@ -4500,29 +4492,30 @@ const emptyWrap = document.getElementById('empty-wrap');
 
 function sizeBgSilk() {
   if (!bgGl || !bgCv) return;
-  const w = Math.max(2, Math.min(540, Math.round(innerWidth * 0.45)));
+  const w = Math.max(2, Math.min(260, Math.round(innerWidth * 0.25)));
   const h = Math.max(2, Math.round(w * innerHeight / Math.max(1, innerWidth)));
   if (bgCv.width !== w || bgCv.height !== h) { bgCv.width = w; bgCv.height = h; }
 }
 
-function drawBgSilk(now) {
+function drawBgSilk(now, force = false) {
   if (!bgGl || document.hidden || RM) return;
   const showingOverlay = (loadingWrap && !loadingWrap.hidden) || (emptyWrap && !emptyWrap.hidden);
   if (!showingOverlay && html.classList.contains('desktop-wide')) return;
-  if (now - bgLastDraw < 15) return;
+  if (!force && !showingOverlay && paused) return;
+  if (!force && now - bgLastDraw < 62) return;
   bgLastDraw = now;
   bgGl.viewport(0, 0, bgCv.width, bgCv.height);
   bgGl.uniform2f(bgU.R, bgCv.width, bgCv.height);
-  bgGl.uniform1f(bgU.T, 40 + now / 1000);
+  bgGl.uniform1f(bgU.T, 40 + (now / 1000) % 1000);
   bgGl.drawArrays(bgGl.TRIANGLES, 0, 3);
 }
 sizeBgSilk();
-drawBgSilk(performance.now());
+drawBgSilk(performance.now(), true);
 
 const cv = document.getElementById('gl');
 let gl = null, U = {}, sA = 0, sB = 0, mixT0 = -1e9, dirty = true, lastDraw = 0;
 try {
-  gl = /[?&]nogl/.test(location.search) ? null : cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'default' });
+  gl = /[?&]nogl/.test(location.search) ? null : cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' });
   if (gl) {
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -4539,7 +4532,9 @@ html.classList.toggle('nogl', !gl);
 
 function drawGl(now) {
   if (!gl || document.hidden) return;
-  if (!dirty && (RM || now - lastDraw < 15)) return;
+  const inMix = !RM && (now - mixT0) < 1150;
+  const frameGap = inMix ? 24 : 40;
+  if (!dirty && (RM || paused || now - lastDraw < frameGap)) return;
   lastDraw = now; dirty = false;
   paint(now, RM ? 1 : Math.min(1, (now - mixT0) / 1100));
 }
@@ -4547,14 +4542,14 @@ function drawGl(now) {
 function paint(now, k) {
   gl.viewport(0, 0, cv.width, cv.height);
   gl.uniform2f(U.R, cv.width, cv.height);
-  gl.uniform1f(U.T, RM ? 40 : 40 + now / 1000);
+  gl.uniform1f(U.T, RM ? 40 : 40 + (now / 1000) % 1000);
   gl.uniform1f(U.G, 7);
   gl.uniform1i(U.A, sA); gl.uniform1i(U.B, sB); gl.uniform1i(U.C, summaryTheme); gl.uniform1f(U.K, k * k * (3 - 2 * k));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
 const grainTile = (() => {
-  const n = 400, c = document.createElement('canvas'); c.width = c.height = n;
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n;
   const x = c.getContext('2d'), im = x.createImageData(n, n), d = im.data;
   for (let i = 0; i < d.length; i += 4) {
     const w = Math.random() < .45;
@@ -4601,12 +4596,27 @@ function fitText(keepCounterText = false) {
   const cntEls = [...document.querySelectorAll('.cnt')];
   const prevTexts = keepCounterText ? cntEls.map(el => el.textContent) : null;
   cntEls.forEach(c => { c.textContent = F[c.dataset.f](+c.dataset.v); });
-  document.querySelectorAll('.fit').forEach(e => {
-    e.style.fontSize = '';
-    let fs = parseFloat(getComputedStyle(e).fontSize);
-    while (e.scrollWidth > e.clientWidth + 2 && fs > 18) { fs *= .96; e.style.fontSize = fs + 'px'; }
-  });
+  const fitEls = [...document.querySelectorAll('.fit')];
+  for (const e of fitEls) e.style.fontSize = '';
+  for (const e of fitEls) {
+    const cw = e.clientWidth, sw = e.scrollWidth;
+    if (cw > 0 && sw > cw + 2) {
+      let fs = parseFloat(getComputedStyle(e).fontSize) * Math.max(0.25, (cw - 1) / sw) * 0.985;
+      fs = Math.max(18, fs);
+      e.style.fontSize = fs + 'px';
+      if (e.scrollWidth > cw + 2 && fs > 18) {
+        fs = Math.max(18, fs * ((cw - 1) / e.scrollWidth) * 0.985);
+        e.style.fontSize = fs + 'px';
+      }
+    }
+  }
   if (prevTexts) cntEls.forEach((c, i) => { c.textContent = prevTexts[i]; });
+}
+
+function syncAllFills() {
+  for (let k = 0; k < fills.length; k++) {
+    fills[k].style.transform = 'scaleX(' + (k < cur ? 1 : k > cur ? 0 : Math.min(1, elapsed / DUR)) + ')';
+  }
 }
 
 function go(n) {
@@ -4620,10 +4630,22 @@ function go(n) {
   stage.classList.toggle('lt', !!META[cur].lt);
   folio.textContent = pad(cur + 1) + ' / ' + pad(cards.length);
   countUp(cards[cur]);
+  syncAllFills();
+  ensureTick();
   updateSoundChord(cur);
   schedulePrewarm();
   if (APP_MODE !== 'desktop' && !location.hash.includes('d=')) {
     history.replaceState(null, '', location.pathname + location.search + '#' + (n + 1));
+  }
+}
+
+let liveBakeTimer = 0;
+function scheduleIdleLiveBake() {
+  if (liveAudioUrl || liveAudioBakePromise || liveBakeTimer) return;
+  if (typeof requestIdleCallback === 'function') {
+    liveBakeTimer = requestIdleCallback(() => { liveBakeTimer = 0; prebakeLiveSoundtrack(); }, { timeout: 1400 });
+  } else {
+    liveBakeTimer = setTimeout(() => { liveBakeTimer = 0; prebakeLiveSoundtrack(); }, 800);
   }
 }
 
@@ -4653,10 +4675,11 @@ function renderStory() {
   fit();
   fitText();
   go(targetIdx);
-  prebakeLiveSoundtrack();
+  scheduleIdleLiveBake();
 }
 
 let forceMobileView = false;
+let storyExporting = false, tickRaf = 0;
 function updateViewButton() {
   const bv = document.getElementById('btn-view');
   if (!bv) return;
@@ -4678,9 +4701,10 @@ function fit() {
   if (isDesktopWide) {
     stage.style.top = '';
     stage.style.transform = '';
-    const w = Math.max(2, Math.min(760, Math.round(innerWidth * 0.65)));
+    const w = Math.max(2, Math.min(440, Math.round(innerWidth * 0.40)));
     const h = Math.max(2, Math.round(w * innerHeight / Math.max(1, innerWidth)));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; dirty = true; }
+    ensureTick();
     fitText();
     return;
   }
@@ -4689,8 +4713,9 @@ function fit() {
     const s = Math.min(innerWidth / 1080, innerHeight / 1920);
     stage.style.top = '';
     stage.style.transform = 'translate(-50%,-50%) scale(' + Math.max(0.15, s) + ')';
-    const w = Math.max(2, Math.min(560, Math.round(1080 * s * Math.min(devicePixelRatio || 1, 1.2))));
+    const w = Math.max(2, Math.min(360, Math.round(1080 * s * 0.72)));
     if (cv.width !== w || cv.height !== Math.round(w * 16 / 9)) { cv.width = w; cv.height = Math.round(w * 16 / 9); dirty = true; }
+    ensureTick();
     if (wasWide !== isDesktopWide) fitText();
     return;
   }
@@ -4704,28 +4729,41 @@ function fit() {
   const s = Math.min(availW / 1080, availH / 1920);
   stage.style.top = Math.round(topGap + availH / 2) + 'px';
   stage.style.transform = 'translate(-50%,-50%) scale(' + Math.max(0.15, s) + ')';
-  const w = Math.max(2, Math.min(560, Math.round(1080 * s * Math.min(devicePixelRatio || 1, 1.2))));
+  const w = Math.max(2, Math.min(360, Math.round(1080 * s * 0.72)));
   if (cv.width !== w || cv.height !== Math.round(w * 16 / 9)) { cv.width = w; cv.height = Math.round(w * 16 / 9); dirty = true; }
+  ensureTick();
   if (wasWide !== isDesktopWide) fitText();
 }
 
-let storyExporting = false;
+function ensureTick() {
+  if (!tickRaf && !document.hidden) {
+    last = performance.now();
+    tickRaf = requestAnimationFrame(tick);
+  }
+}
+
 function tick(now) {
+  tickRaf = 0;
+  if (document.hidden) return;
   const dt = Math.min(100, now - last); last = now;
   const quizBlocking = cards[cur] && cards[cur].classList.contains('quiz-locked');
-  if (!paused && !held && !quizBlocking && !document.hidden && !storyExporting && cards.length) {
+  if (!paused && !held && !quizBlocking && !storyExporting && cards.length) {
     elapsed += dt;
     if (elapsed >= DUR) {
       if (cur < cards.length - 1) go(cur + 1);
       else elapsed = DUR;
     }
+    if (fills[cur]) fills[cur].style.transform = 'scaleX(' + Math.min(1, elapsed / DUR) + ')';
   }
-  fills.forEach((f, k) => { f.style.transform = 'scaleX(' + (k < cur ? 1 : k > cur ? 0 : Math.min(1, elapsed / DUR)) + ')'; });
+  const showingOverlay = (loadingWrap && !loadingWrap.hidden) || (emptyWrap && !emptyWrap.hidden);
   if (!storyExporting) {
-    drawBgSilk(now);
+    drawBgSilk(now, dirty);
     drawGl(now);
   }
-  requestAnimationFrame(tick);
+  const mixActive = !RM && (now - mixT0) < 1150;
+  if (showingOverlay || (!paused && !storyExporting) || mixActive || dirty) {
+    tickRaf = requestAnimationFrame(tick);
+  }
 }
 
 // Draw borders, vector SVGs, and typography onto a 2D canvas context with optional node filter
@@ -5893,6 +5931,7 @@ const SAMPLE_PREVIEW_STATS = {
 
 function setPausedState(nextPaused) {
   paused = Boolean(nextPaused);
+  if (!paused) ensureTick();
   const bp = document.getElementById('btn-pause');
   if (bp) {
     bp.setAttribute('aria-pressed', String(paused));
@@ -6227,6 +6266,7 @@ deck?.addEventListener('click', (e) => {
     const idx = parseInt(tBtn.dataset.theme || '0', 10) || 0;
     summaryTheme = idx;
     dirty = true;
+    ensureTick();
     tBtn.closest('.theme-bar')?.querySelectorAll('.theme-btn').forEach((b) => {
       b.classList.toggle('on', parseInt(b.dataset.theme || '0', 10) === idx);
     });
@@ -6315,7 +6355,10 @@ addEventListener('hashchange', async () => {
   else if (/^#([1-9])$/.test(location.hash)) go(parseInt(location.hash.slice(1), 10) - 1);
 });
 addEventListener('resize', fit);
-document.addEventListener('visibilitychange', () => { dirty = true; });
+document.addEventListener('visibilitychange', () => {
+  dirty = true;
+  if (!document.hidden) ensureTick();
+});
 
 (async () => {
   if (APP_MODE === 'desktop') {
@@ -6336,7 +6379,7 @@ document.addEventListener('visibilitychange', () => { dirty = true; });
       document.fonts?.ready.then(() => { fitText(true); });
     }
   }
-  requestAnimationFrame(tick);
+  ensureTick();
 })();
 </script>
 </body>
