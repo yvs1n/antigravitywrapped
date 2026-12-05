@@ -5174,6 +5174,24 @@ async function pickWebCodecsVideoConfig(width, height, bitrate) {
   return null;
 }
 
+async function fetchPreencodedStoryAudio() {
+  try {
+    const resp = await fetch('./assets/story-audio.json', { cache: 'force-cache' });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    if (!data || !Array.isArray(data.frames) || !data.descriptionB64) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function b64StdToBytes(str) {
+  const bin = atob(str);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
 async function renderOfflineAacBuffer(slideCount, slideMs) {
   const OffCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (typeof AudioEncoder !== 'function' || typeof AudioData !== 'function' || !OffCtx) return null;
@@ -5426,13 +5444,15 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
     let vEnc = null, aEnc = null;
     try {
       const aacRes = wantSound ? await renderOfflineAacBuffer(slides.length, SLIDE_MS) : null;
+      const preAudio = (wantSound && !aacRes && APP_MODE === 'demo') ? await fetchPreencodedStoryAudio() : null;
       const aacBuf = aacRes?.buffer || null;
-      const aacRate = aacRes?.sampleRate || 44100;
-      const hasWcAudio = Boolean(aacBuf);
+      const aacRate = aacRes?.sampleRate || preAudio?.sampleRate || 44100;
+      const aacChannels = aacBuf ? 2 : (preAudio?.numberOfChannels || 2);
+      const hasWcAudio = Boolean(aacBuf || preAudio);
       const muxer = new Mp4Muxer.Muxer({
         target: new Mp4Muxer.ArrayBufferTarget(),
         video: { codec: 'avc', width: recW, height: recH },
-        audio: hasWcAudio ? { codec: 'aac', numberOfChannels: 2, sampleRate: aacRate } : undefined,
+        audio: hasWcAudio ? { codec: 'aac', numberOfChannels: aacChannels, sampleRate: aacRate } : undefined,
         fastStart: 'in-memory',
         firstTimestampBehavior: 'offset',
       });
@@ -5444,7 +5464,7 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
       });
       vEnc.configure(wcVideoCfg);
 
-      if (hasWcAudio) {
+      if (aacBuf) {
         aEnc = new AudioEncoder({
           output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
           error: (e) => { encErr = e || new Error('AudioEncoder failed'); },
@@ -5471,6 +5491,22 @@ async function startStorySlideshowExport(forceVideoOnly = false) {
         await aEnc.flush();
         aEnc.close();
         aEnc = null;
+      } else if (preAudio) {
+        const descBytes = b64StdToBytes(preAudio.descriptionB64);
+        let curUs = 0;
+        const maxUs = TOTAL_MS * 1000;
+        for (let fi = 0; fi < preAudio.frames.length && curUs < maxUs; fi++) {
+          const [durUs, frameB64] = preAudio.frames[fi];
+          const bytes = b64StdToBytes(frameB64);
+          muxer.addAudioChunkRaw(
+            bytes,
+            'key',
+            curUs,
+            durUs,
+            fi === 0 ? { decoderConfig: { codec: 'mp4a.40.2', sampleRate: aacRate, numberOfChannels: aacChannels, description: descBytes } } : undefined
+          );
+          curUs += durUs;
+        }
       }
 
       for (let f = 0; f < TOTAL_FRAMES; f++) {
@@ -5824,30 +5860,31 @@ function openSamplePreview() {
   showToast('Showing sample preview');
 }
 
-// Procedural offline Web Audio ambient felt-piano + stereo echo + soft breathing pad (zero external requests, CSP-safe)
+// Steady procedural Web Audio warm felt-piano + gentle single-tap space (zero pumping, zero buildup/drops)
 const AMBIENT_MODES = [
-  { pad: [130.81, 196.00], notes: [261.63, 293.66, 329.63, 392.00, 493.88, 523.25, 659.25] }, // Cmaj9
-  { pad: [146.83, 220.00], notes: [293.66, 349.23, 440.00, 523.25, 587.33, 659.25] },         // Dm9
-  { pad: [164.81, 246.94], notes: [329.63, 392.00, 493.88, 587.33, 659.25, 783.99] },         // Em7
-  { pad: [174.61, 261.63], notes: [261.63, 349.23, 440.00, 523.25, 659.25, 698.46] },         // Fmaj7
-  { pad: [196.00, 293.66], notes: [293.66, 392.00, 493.88, 587.33, 659.25, 783.99] },         // G6
-  { pad: [130.81, 196.00], notes: [261.63, 329.63, 392.00, 440.00, 523.25, 659.25] },         // Cmaj6
-  { pad: [146.83, 220.00], notes: [293.66, 329.63, 440.00, 493.88, 587.33, 659.25] },         // Bm7/D
-  { pad: [130.81, 196.00], notes: [261.63, 329.63, 392.00, 493.88, 523.25, 659.25, 783.99] }, // Cmaj9 finale
+  { pad: [130.81, 196.00], notes: [261.63, 329.63, 392.00, 493.88, 523.25] }, // Cmaj9
+  { pad: [146.83, 220.00], notes: [293.66, 349.23, 440.00, 523.25, 587.33] }, // Dm9
+  { pad: [164.81, 246.94], notes: [329.63, 392.00, 493.88, 587.33, 659.25] }, // Em7
+  { pad: [174.61, 261.63], notes: [261.63, 349.23, 440.00, 523.25, 659.25] }, // Fmaj7
+  { pad: [196.00, 293.66], notes: [293.66, 392.00, 493.88, 587.33, 659.25] }, // G6
+  { pad: [110.00, 164.81], notes: [261.63, 329.63, 392.00, 493.88, 523.25] }, // Am9
+  { pad: [174.61, 261.63], notes: [261.63, 349.23, 440.00, 523.25, 659.25] }, // Fmaj9
+  { pad: [130.81, 196.00], notes: [261.63, 329.63, 392.00, 493.88, 659.25] }, // Cmaj9 resolve
 ];
+const MOTIF_PATTERN = [0, 2, 3, 1];
 let audioCtx = null, masterGain = null, echoBus = null, padOscs = [], padLfo = null, arpTimer = null, soundOn = false, stepIdx = 0;
 
-function playFeltNote(freq, peak = 0.085, dur = 2.6) {
+function playFeltNote(freq, peak = 0.085, dur = 1.9) {
   if (!soundOn || !audioCtx || !masterGain) return;
   const now = audioCtx.currentTime;
   const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
   const vca = audioCtx.createGain(), harmGain = audioCtx.createGain();
   o1.type = 'sine'; o1.frequency.setValueAtTime(freq, now);
   o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2, now);
-  harmGain.gain.value = 0.09; // faint octave warmth, never harsh
+  harmGain.gain.value = 0.08;
 
   vca.gain.setValueAtTime(0.0001, now);
-  vca.gain.linearRampToValueAtTime(peak, now + 0.075);
+  vca.gain.linearRampToValueAtTime(peak, now + 0.035);
   vca.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
   o1.connect(vca);
@@ -5856,16 +5893,17 @@ function playFeltNote(freq, peak = 0.085, dur = 2.6) {
   if (echoBus) vca.connect(echoBus);
 
   o1.start(now); o2.start(now);
-  o1.stop(now + dur + 0.08); o2.stop(now + dur + 0.08);
+  o1.stop(now + dur + 0.05); o2.stop(now + dur + 0.05);
 }
 
 function scheduleNextNote() {
   if (!soundOn) return;
   const mode = AMBIENT_MODES[Math.max(0, cur) % AMBIENT_MODES.length];
-  const note = mode.notes[(stepIdx * 3 + (stepIdx % 2)) % mode.notes.length];
+  const noteIdx = MOTIF_PATTERN[stepIdx % MOTIF_PATTERN.length];
+  const note = mode.notes[noteIdx % mode.notes.length];
   stepIdx += 1;
-  playFeltNote(note, 0.068, 2.5);
-  arpTimer = setTimeout(scheduleNextNote, 1350 + Math.round(Math.random() * 850));
+  playFeltNote(note, 0.075, 1.75);
+  arpTimer = setTimeout(scheduleNextNote, 850);
 }
 
 function updateSoundChord(idx) {
@@ -5873,50 +5911,48 @@ function updateSoundChord(idx) {
   const mode = AMBIENT_MODES[Math.max(0, idx) % AMBIENT_MODES.length];
   const now = audioCtx.currentTime;
   padOscs.forEach((o, i) => {
-    try { o.frequency.exponentialRampToValueAtTime(mode.pad[i % mode.pad.length], now + 1.6); } catch {}
+    try {
+      o.frequency.cancelScheduledValues(now);
+      o.frequency.setValueAtTime(o.frequency.value, now);
+      o.frequency.exponentialRampToValueAtTime(mode.pad[i % mode.pad.length], now + 0.85);
+    } catch {}
   });
-  playFeltNote(mode.notes[mode.notes.length - 2], 0.06, 2.1);
 }
 
 function playChimeFreq(freq = 523.25) {
-  playFeltNote(freq, 0.085, 2.0);
+  playFeltNote(freq, 0.08, 1.4);
 }
 
 function createAmbientGraph(ctx, destNode) {
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -20;
-  comp.ratio.value = 3;
-  comp.connect(destNode);
+  const toneFilter = ctx.createBiquadFilter();
+  toneFilter.type = 'lowpass';
+  toneFilter.frequency.value = 2600;
+  toneFilter.Q.value = 0.5;
+  toneFilter.connect(destNode);
 
   const master = ctx.createGain();
   master.gain.value = 0.0001;
-  master.connect(comp);
+  master.connect(toneFilter);
 
-  // Warm damped dual-delay ambient space
-  const d1 = ctx.createDelay(1.0), d2 = ctx.createDelay(1.0);
-  d1.delayTime.value = 0.31; d2.delayTime.value = 0.47;
-  const fb1 = ctx.createGain(), fb2 = ctx.createGain();
-  fb1.gain.value = 0.28; fb2.gain.value = 0.24;
-  const lp1 = ctx.createBiquadFilter(), lp2 = ctx.createBiquadFilter();
-  lp1.type = 'lowpass'; lp1.frequency.value = 880;
-  lp2.type = 'lowpass'; lp2.frequency.value = 820;
-  const wet = ctx.createGain(); wet.gain.value = 0.32;
+  // Subtle single-tap soft slap echo with zero feedback loop (never builds up or pumps)
+  const tap = ctx.createDelay(0.5);
+  tap.delayTime.value = 0.24;
+  const tapFilter = ctx.createBiquadFilter();
+  tapFilter.type = 'lowpass';
+  tapFilter.frequency.value = 1350;
+  const wet = ctx.createGain();
+  wet.gain.value = 0.16;
 
-  const echo = ctx.createGain(); echo.gain.value = 0.55;
-  echo.connect(d1); echo.connect(d2);
-  d1.connect(lp1); lp1.connect(wet); lp1.connect(fb1); fb1.connect(d2);
-  d2.connect(lp2); lp2.connect(wet); lp2.connect(fb2); fb2.connect(d1);
+  const echo = ctx.createGain();
+  echo.gain.value = 1.0;
+  echo.connect(tap);
+  tap.connect(tapFilter);
+  tapFilter.connect(wet);
   wet.connect(master);
 
-  // Gentle breathing pure-sine sub pad
+  // Steady warm root-fifth sine bed (no LFO swells or compressor ducking)
   const padGain = ctx.createGain();
-  padGain.gain.value = 0.042;
-  const lfo = ctx.createOscillator();
-  const lfoDepth = ctx.createGain();
-  lfo.frequency.value = 0.11;
-  lfoDepth.gain.value = 0.018;
-  lfo.connect(lfoDepth); lfoDepth.connect(padGain.gain);
-  lfo.start();
+  padGain.gain.value = 0.028;
   padGain.connect(master);
 
   const mode = AMBIENT_MODES[Math.max(0, cur) % AMBIENT_MODES.length];
@@ -5929,15 +5965,15 @@ function createAmbientGraph(ctx, destNode) {
     return o;
   });
 
-  const playNote = (freq, peak = 0.085, dur = 2.6, startTime = ctx.currentTime) => {
+  const playNote = (freq, peak = 0.085, dur = 1.85, startTime = ctx.currentTime) => {
     const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
     const vca = ctx.createGain(), harmGain = ctx.createGain();
     o1.type = 'sine'; o1.frequency.setValueAtTime(freq, startTime);
     o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2, startTime);
-    harmGain.gain.value = 0.09;
+    harmGain.gain.value = 0.08;
 
     vca.gain.setValueAtTime(0.0001, startTime);
-    vca.gain.linearRampToValueAtTime(peak, startTime + 0.075);
+    vca.gain.linearRampToValueAtTime(peak, startTime + 0.035);
     vca.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
 
     o1.connect(vca);
@@ -5945,22 +5981,22 @@ function createAmbientGraph(ctx, destNode) {
     vca.connect(master);
     vca.connect(echo);
     o1.start(startTime); o2.start(startTime);
-    o1.stop(startTime + dur + 0.08); o2.stop(startTime + dur + 0.08);
+    o1.stop(startTime + dur + 0.05); o2.stop(startTime + dur + 0.05);
   };
 
-  return { master, echo, lfo, oscs, playNote };
+  return { master, echo, lfo: null, oscs, playNote };
 }
 
 function scheduleStorySoundGraph(rCtx, destNode, slideCount, slideMs, isVideoRender = false) {
   const g = createAmbientGraph(rCtx, destNode);
   const totalSec = (slideCount * slideMs) / 1000;
   const t0 = rCtx.currentTime;
-  const masterPeak = isVideoRender ? 0.92 : 0.45;
-  const notePeak = isVideoRender ? 0.19 : 0.068;
+  const masterPeak = isVideoRender ? 0.72 : 0.45;
+  const notePeak = isVideoRender ? 0.145 : 0.075;
   g.master.gain.setValueAtTime(0.0001, t0);
-  g.master.gain.linearRampToValueAtTime(masterPeak, t0 + 0.30);
-  if (totalSec > 0.6) {
-    g.master.gain.setValueAtTime(masterPeak, t0 + totalSec - 0.55);
+  g.master.gain.linearRampToValueAtTime(masterPeak, t0 + 0.25);
+  if (totalSec > 0.7) {
+    g.master.gain.setValueAtTime(masterPeak, t0 + totalSec - 0.65);
     g.master.gain.linearRampToValueAtTime(0.0001, t0 + totalSec);
   }
   for (let s = 0; s < slideCount; s++) {
@@ -5968,14 +6004,20 @@ function scheduleStorySoundGraph(rCtx, destNode, slideCount, slideMs, isVideoRen
     const slideSec = (s * slideMs) / 1000;
     if (s > 0) {
       g.oscs.forEach((o, i) => {
-        try { o.frequency.exponentialRampToValueAtTime(m.pad[i % m.pad.length], t0 + slideSec + 0.9); } catch {}
+        try {
+          const prevPad = AMBIENT_MODES[(s - 1) % AMBIENT_MODES.length].pad[i % m.pad.length];
+          o.frequency.setValueAtTime(prevPad, t0 + slideSec);
+          o.frequency.exponentialRampToValueAtTime(m.pad[i % m.pad.length], t0 + slideSec + 0.85);
+        } catch {}
       });
     }
-    g.playNote(m.notes[m.notes.length - 2], notePeak, 2.3, t0 + slideSec + 0.06);
-    g.playNote(m.notes[(s * 3 + 1) % m.notes.length], notePeak * 0.9, 2.1, t0 + slideSec + 1.35);
-    if (slideMs >= 3600) {
-      g.playNote(m.notes[(s * 2 + 3) % m.notes.length], notePeak * 0.82, 2.0, t0 + slideSec + 2.65);
-    }
+    const beats = [0.05, 1.0, 2.0, 3.0];
+    beats.forEach((b, bi) => {
+      if ((b * 1000) < slideMs - 200) {
+        const note = m.notes[MOTIF_PATTERN[bi % MOTIF_PATTERN.length]];
+        g.playNote(note, notePeak, 1.75, t0 + slideSec + b);
+      }
+    });
   }
   return g;
 }
@@ -5996,7 +6038,7 @@ function buildOfflineStoryAudio(slideCount, slideMs) {
       audioTrack: dest.stream.getAudioTracks()[0] || null,
       cleanup: () => {
         g.oscs.forEach((o) => { try { o.stop(); } catch {} });
-        try { g.lfo.stop(); } catch {}
+        if (g.lfo) try { g.lfo.stop(); } catch {}
         rCtx.close().catch(() => {});
       },
     };
