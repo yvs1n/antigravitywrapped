@@ -104,3 +104,4 @@ npm run dist:linux  # Linux (.AppImage + .deb)
 
 - Created by **Yassin Ragab** ([yassinr.me](https://yassinr.me)) · **MIT License** — see [LICENSE](LICENSE).
 - Story-card concept, liquid-silk shader design, and Wrapped UX inspired by [**potakaaa/claude-wrapped**](https://github.com/potakaaa/claude-wrapped) by **Rald Helbiro (`potakaaa`)**, under the MIT License.
+- Story slideshow video recap concept and medium-desktop layout contribution by [**s6-r1**](https://github.com/s6-r1).

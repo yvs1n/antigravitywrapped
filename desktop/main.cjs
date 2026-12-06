@@ -685,7 +685,7 @@ app.whenReady().then(() => {
               title: 'Privacy & Credits',
               message: 'Antigravity Wrapped',
               detail:
-                '100% local & metadata-only: reads only timestamps, token counts, tool names, and folder basenames. Outbound network access is blocked.\n\nMade by Yassin Ragab (yassinr.me)\nInspired by Claude Wrapped by Rald Helbiro (potakaaa), MIT License.',
+                '100% local & metadata-only: reads only timestamps, token counts, tool names, and folder basenames. Outbound network access is blocked.\n\nMade by Yassin Ragab (yassinr.me)\nVideo recap & layout contribution by s6-r1.\nInspired by Claude Wrapped by Rald Helbiro (potakaaa), MIT License.',
             });
           },
         },
