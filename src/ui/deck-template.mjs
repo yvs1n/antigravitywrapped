@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { buildBrowserScannerScript } from './browser-scanner.mjs';
 import { buildCanvasExportScript } from './canvas-renderer.mjs';
 import { buildDeckStyles } from './styles.mjs';
 
@@ -143,6 +144,8 @@ ${mode === 'demo' ? '<a class="back-pill" href="./index.html" aria-label="Back t
   <button id="btn-next" class="dock-icon-btn" type="button" title="Next card (Right arrow)" aria-label="Next card"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
   <span class="dock-sep" aria-hidden="true"></span>
   <button id="btn-sound" class="dock-icon-btn" type="button" title="Toggle ambient soundtrack (A)" aria-label="Toggle ambient soundtrack" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.2L4.6 6H2.2v4h2.4L8 12.8V3.2z"/><path d="M11.2 5.6l3.2 4.8M14.4 5.6l-3.2 4.8"/></svg></button>
+  <button id="btn-roast" class="share-like" type="button" title="Toggle brutal Roast Mode (R)" aria-pressed="false"><span>Roast</span></button>
+  ${mode === 'demo' ? '<button id="btn-web-folder" class="share-like" type="button" title="Load your own ~/.gemini/antigravity logs locally in browser"><span>Your logs</span></button>' : ''}
   <button id="btn-redact" class="share-like" type="button" title="Hide real project folder names (Ctrl/Cmd + H)" aria-pressed="false"><span>Hide names</span></button>
   <button id="btn-view" class="share-like desktop-only-toggle" type="button" title="Toggle 9:16 mobile story view (M)" aria-pressed="false"><span>Mobile view</span></button>
   ${mode === 'desktop' ? `<button id="btn-folder" class="share-like" type="button" title="Choose a different Antigravity data folder"><span>Folder</span></button>
@@ -170,6 +173,13 @@ ${mode === 'demo' ? '<a class="back-pill" href="./index.html" aria-label="Back t
         <span id="share-card-sub">Save or share this slide as 1080 × 1920 image</span>
       </div>
       <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M2.5 13h11"/></svg>
+    </button>
+    <button id="btn-share-reddit" class="share-choice" type="button">
+      <div class="share-choice-meta">
+        <b>Copy summary for Reddit</b>
+        <span>Formatted Markdown stats &amp; roast ready for comment threads</span>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="8" height="9" rx="1.5"/><path d="M3.5 11.5V3.5A1.5 1.5 0 0 1 5 2h6"/></svg>
     </button>
     <label class="share-sound-opt"><input type="checkbox" id="chk-story-sound" checked><span>Include ambient soundtrack in story video</span></label>
   </div>
@@ -226,6 +236,31 @@ ${mode === 'desktop' ? `
 </dialog>
 `}
 
+${mode === 'demo' ? `
+<dialog id="web-import-dialog" class="share-modal" aria-labelledby="web-import-title">
+  <div class="qr-head">
+    <h2 id="web-import-title">Load your logs locally</h2>
+    <button id="btn-web-import-close" class="share-like" type="button"><span>Close</span></button>
+  </div>
+  <div class="web-drop-zone" id="web-drop-zone">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6m0-6-2.5 2.5M12 11l2.5 2.5"/></svg>
+    <b>Drop your <code>antigravity</code> folder here</b>
+    <p>Reads only <code>transcript.jsonl</code> timestamps, token counts &amp; tool names in your browser tab — <b>0 bytes leave your device</b>.</p>
+    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:4px">
+      <button id="btn-web-pick" class="img-save-link" type="button">Choose ~/.gemini/antigravity</button>
+    </div>
+    <input id="web-dir-input" type="file" webkitdirectory directory multiple hidden>
+  </div>
+  <div class="web-path-row">
+    <code id="web-path-code">~/.gemini/antigravity</code>
+    <button id="btn-web-copy-path" class="web-path-copy" type="button">Copy path</button>
+  </div>
+  <p class="story-hint" id="web-import-hint">Tip: paste the path into the picker (on macOS press <code>Cmd+Shift+.</code> to show <code>.gemini</code>).</p>
+  <p class="story-status" id="web-import-status" style="margin-top:10px" hidden></p>
+  <div class="web-year-pills" id="web-year-pills" hidden></div>
+</dialog>
+` : ''}
+
 <script>${getMp4MuxerScript()}</script>
 <script>
 const APP_MODE = ${JSON.stringify(mode)};
@@ -248,13 +283,15 @@ const rawInt = n => String(Math.round(Number(n || 0)));
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const hr = h => ((h % 12) || 12) + (h < 12 ? ' AM' : ' PM');
 const hrNum = h => hr(((Math.round(h) % 24) + 24) % 24).split(' ')[0];
-const F = { nf, big, bigN: n => String(bigN(n)), dec1, hrNum, rawInt };
+const usd = n => '~$' + nf(n);
+const F = { nf, big, bigN: n => String(bigN(n)), dec1, hrNum, rawInt, usd };
 const N = (v, f = 'nf') => '<span class="cnt" data-v="' + (+v) + '" data-f="' + f + '">' + F[f](v) + '</span>';
 function formatCounterAt(v, f, p) {
   if (p >= 1) return F[f](v);
   if (f === 'dec1') return (v * p).toFixed(1);
   if (f === 'hrNum') return hrNum(Math.round(v * p));
   if (f === 'rawInt') return String(Math.round(v * p));
+  if (f === 'usd') return '~$' + nf(v * p);
   if (f.startsWith('big') && unit(v)[0] > 1) {
     const end = bigN(v), dp = end % 1 ? 1 : 0, suf = f === 'big' ? bigU(v) : '';
     return (end * p).toFixed(dp) + suf;
@@ -268,6 +305,7 @@ const spark = (s = 22) => '<svg width="' + s + '" height="' + s + '" viewBox="0 
 const arrow = (w = 250) => '<svg width="' + w + '" height="14" viewBox="0 0 ' + w + ' 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M0 7h' + (w - 1) + 'M' + (w - 7) + ' 1l6 6-6 6"/></svg>';
 
 let redactNames = Boolean(DATA && DATA.redactedProjects);
+let roastMode = false;
 const _themeParam = new URLSearchParams(location.search).get('theme');
 let summaryTheme = _themeParam !== null ? Math.max(0, Math.min(3, parseInt(_themeParam, 10) || 0)) : 0;
 let quizRevealed = false;
@@ -457,10 +495,113 @@ function renderHeatmapSvg(yearVal, heatmap, peakMonth) {
   return '<svg class="hmap" viewBox="0 0 880 182" role="img" aria-label="12-month daily prompt heatmap">' + rects + mLabels + '</svg>';
 }
 
+function estimateApiUsage(t) {
+  const inp = Number(t?.inputTokens || 0);
+  const cache = Number(t?.cacheReadTokens || 0);
+  const out = Number(t?.outputTokens || 0);
+  const apiUsd = Math.round((inp * 3.0 + cache * 0.30 + out * 15.0) / 1e6);
+  const cacheSavedUsd = Math.round((cache * 2.70) / 1e6);
+  return { apiUsd, cacheSavedUsd };
+}
+
+function buildRoastLines(D, apiEst, perDay, weekendPct, peakMonth, topCat, T0, marMin) {
+  const t = D.totals, act = D.activity, ph = act.peakHour;
+  const auraRoasts = {
+    'swarm-conductor': 'Spawning subagent swarms so you never have to read 40 lines of code yourself.',
+    'night-owl': 'Your circadian rhythm is completely fictional.',
+    'dawn-architect': 'Waking up at dawn just to argue with a linter.',
+    'cache-whisperer': 'Re-reading the entire codebase 97 times instead of scrolling up.',
+    'terminal-tactician': 'Running commands until tests pass purely by coincidence.',
+    'precision-builder': 'Overwriting the same file 400 times and calling it iteration.',
+    'deep-explorer': 'Reading half the repo just to change a margin by 2px.',
+    'blank-canvas': 'Zero prompts sent — untouched by hype and also untouched by productivity.',
+  };
+  const marHours = Math.round(marMin / 60);
+  const c2Title = weekendPct >= 20 ? 'Zero work-life boundaries.' : act.longestStreak >= 14 ? 'Touch grass, seriously.' : 'Quantity over self-restraint.';
+  const c2P = (weekendPct > 0 ? '<b>' + weekendPct + '%</b> weekend coding' : '<b>' + nf(perDay) + ' prompts/day</b>')
+    + (D.marathon ? ' and a <b>' + nf(D.marathon.steps) + '-step</b> marathon' + (marHours >= 2 ? ' (' + marHours + 'h straight)' : '') : '')
+    + '. Sleep is still free.';
+  const c4P = (ph >= 21 || ph < 5)
+    ? '<b>Nothing good ships at ' + esc(hr(ph)) + '.</b> You called it "flow state", git blame calls it a warning.'
+    : (ph < 12)
+      ? '<b>Debugging at ' + esc(hr(ph)) + '.</b> Not even coffee was awake for those prompts.'
+      : '<b>Peak hour ' + esc(hr(ph)) + '.</b> Mostly spent telling the agent to try again.';
+  const c5bTitle = t.subagentSessions > 0 ? 'All those swarms. Same bugs.' : 'You babysat a terminal loop.';
+  const c5bP = t.subagentSessions > 0
+    ? '<b>' + nf(t.subagentSessions) + ' swarms</b> burning tokens while you checked your phone.'
+    : '<b>' + nf(t.totalToolCalls) + ' tool actions</b> — roughly ' + nf(Math.max(1, Math.round(t.totalToolCalls / Math.max(1, t.userPrompts)))) + ' excuses per prompt.';
+  const topProj = (D.topProjects && D.topProjects[0]) ? projLabel(D.topProjects[0].name, 0) : null;
+  const c5P = '<b>' + esc(T0.name) + '</b> ' + nf(T0.count) + ' times. Have you considered reading the error first?';
+  const auraSub = auraRoasts[D.aura?.id] || auraRoasts['deep-explorer'];
+
+  return {
+    c1Title: ['Your year,', 'exposed.'],
+    c1P: 'All ' + nf(t.userPrompts) + ' prompts you didn\\'t want to write yourself.',
+    c2Title,
+    c2P,
+    c3Sub: 'of questionable decisions.',
+    c3Wp: 'Roughly <b>~$' + nf(apiEst.apiUsd) + '</b> in frontier API usage just to ask "why is this broken".',
+    c4P,
+    c5bTitle,
+    c5bP,
+    c5Lead: topProj ? ('Obsessed with ' + esc(topProj) + ' · favorite crutch:') : 'Favorite crutch',
+    c5P,
+    auraSub,
+  };
+}
+
+function buildRedditSummaryMarkdown(D) {
+  const t = D.totals, act = D.activity;
+  const apiEst = estimateApiUsage(t);
+  const T0 = D.topTools?.[0] || { name: '—', count: 0 };
+  const months = (act.monthly || []).slice(0, 12);
+  const pkMonth = months.reduce((b, m) => (!b || (m.prompts || 0) > (b.prompts || 0)) ? m : b, null);
+  const perDay = Math.round(t.userPrompts / Math.max(1, act.activeDays));
+  const marMin = D.marathon && D.marathon.durationMinutes ? Math.round(D.marathon.durationMinutes) : 0;
+  const marDur = marMin >= 60 ? (Math.floor(marMin / 60) + 'h ' + (marMin % 60) + 'm') : (marMin > 0 ? marMin + 'm' : '');
+  const lines = [
+    '**My Antigravity Wrapped ' + D.year + ' — ' + (D.aura?.name || 'Deep Explorer') + '**',
+    '- **Prompts:** ' + nf(t.userPrompts) + ' (' + nf(perDay) + '/day · ' + nf(act.activeDays) + ' active days' + (pkMonth ? ' · peaked ' + pkMonth.month : '') + ' at ' + hr(act.peakHour) + ')',
+    '- **Tokens:** ' + big(t.totalTokens) + ' (~$' + nf(apiEst.apiUsd) + ' est. API value · ' + dec1(t.cacheHitRate) + '% cache hit)',
+    '- **Tool calls:** ' + nf(t.totalToolCalls) + ' (top: \\x60' + T0.name + '\\x60)',
+    '- **Streak / Swarms:** ' + nf(act.longestStreak) + 'd longest streak' + (t.subagentSessions > 0 ? ' · ' + nf(t.subagentSessions) + ' swarms (depth ' + nf(t.maxNestingDepth) + ')' : ''),
+  ];
+  if (D.marathon) {
+    lines.push('- **Longest marathon:** ' + nf(D.marathon.steps) + ' steps' + (marDur ? ' (' + marDur + ')' : ''));
+  }
+  if (roastMode) {
+    const r = buildRoastLines(D, apiEst, perDay, 0, pkMonth, D.toolCategories?.[0], T0, marMin);
+    lines.push('', '> Roast: *' + r.auraSub + '*');
+  }
+  return lines.join('\\n');
+}
+
+async function copyRedditSummary() {
+  if (!DATA) return;
+  const md = buildRedditSummaryMarkdown(DATA);
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(md);
+    } else {
+      throw new Error('fallback');
+    }
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = md;
+    ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  showToast('Copied Reddit summary — paste in comments!');
+}
+
 function buildCardsMeta(D) {
   const t = D.totals, act = D.activity, ph = act.peakHour;
   const perDay = Math.round(t.userPrompts / Math.max(1, act.activeDays));
   const wp = Math.max(1, Math.round(t.totalTokens / 750000));
+  const apiEst = estimateApiUsage(t);
   const hMax = Math.max(1, ...act.hourlyPrompts);
   const T0 = D.topTools[0] || { name: '—', count: 0 };
   const T1 = D.topTools[1] || null;
@@ -506,6 +647,7 @@ function buildCardsMeta(D) {
     : '';
   const hasSwarm = (t.subagentSessions || 0) > 0;
   const peakBucket = ph >= 5 && ph < 12 ? 'morning' : ph >= 12 && ph < 17 ? 'afternoon' : ph >= 17 && ph < 21 ? 'evening' : 'night';
+  const roast = roastMode ? buildRoastLines(D, apiEst, perDay, weekendPct, peakMonth, topCat, T0, marMin) : null;
 
   return [
     {
@@ -513,9 +655,9 @@ function buildCardsMeta(D) {
       fb: 'conic-gradient(from 200deg at 72% 30%, #0d246b, #2b7fff 18%, #34a853 32%, #fbbc04 48%, #ea4335 60%, #8b6eff 76%, #080a0f 90%, #0d246b)',
       fs: 'linear-gradient(200deg, transparent 45%, rgba(8,10,15,.85) 80%)',
       html: '<div class="blk c1-main">'
-        + '<p class="m in">' + esc(D.year) + ' · ' + esc(D.timeZone) + ' · a year of Antigravity</p>'
-        + '<h1 class="t in c1-title" style="--d:1"><span class="fit">Your year,</span><span class="fit">wrapped.</span></h1>'
-        + '<p class="p in c1-p" style="--d:3">' + nf(t.userPrompts) + ' ' + pl(t.userPrompts, 'prompt') + ' and ' + nf(t.totalToolCalls) + ' tool actions across ' + nf(act.activeDays) + ' active ' + pl(act.activeDays, 'day') + '.</p>'
+        + '<p class="m in">' + esc(D.year) + ' · ' + esc(D.timeZone) + (roast ? ' · roast mode' : ' · a year of Antigravity') + '</p>'
+        + '<h1 class="t in c1-title" style="--d:1"><span class="fit">' + (roast ? roast.c1Title[0] : 'Your year,') + '</span><span class="fit">' + (roast ? roast.c1Title[1] : 'wrapped.') + '</span></h1>'
+        + '<p class="p in c1-p" style="--d:3">' + (roast ? roast.c1P : (nf(t.userPrompts) + ' ' + pl(t.userPrompts, 'prompt') + ' and ' + nf(t.totalToolCalls) + ' tool actions across ' + nf(act.activeDays) + ' active ' + pl(act.activeDays, 'day') + '.')) + '</p>'
         + '<div class="arrow m in" style="--d:5"><span>01</span>' + arrow(260) + '<span>Tap to begin</span></div>'
         + '</div>'
     },
@@ -524,9 +666,9 @@ function buildCardsMeta(D) {
       fb: 'linear-gradient(20deg, #080a0f 34%, #063b2b 54%, #34a853 74%, #4fac98 92%)',
       html: '<div class="blk c2-main">'
         + '<div class="c2-left">'
-        +   '<h2 class="t fit in c2-title">You showed up relentlessly.</h2>'
+        +   '<h2 class="t fit in c2-title">' + (roast ? roast.c2Title : 'You showed up relentlessly.') + '</h2>'
         +   '<div class="n fit in c2-num" style="--d:1">' + N(t.userPrompts) + '</div>'
-        +   '<p class="p in c2-p" style="--d:2"><b>' + nf(perDay) + ' ' + pl(perDay, 'prompt') + ' a day</b> across ' + nf(act.activeDays) + ' ' + pl(act.activeDays, 'day') + (peakMonth ? ' — peaking in <b>' + esc(peakMonth.month) + '</b>.' : '.') + '</p>'
+        +   '<p class="p in c2-p" style="--d:2">' + (roast ? roast.c2P : ('<b>' + nf(perDay) + ' ' + pl(perDay, 'prompt') + ' a day</b> across ' + nf(act.activeDays) + ' ' + pl(act.activeDays, 'day') + (peakMonth ? ' — peaking in <b>' + esc(peakMonth.month) + '</b>.' : '.'))) + '</p>'
         +   (heatmapSvg ? '<div class="in hmap-wrap" style="--d:3">' + heatmapSvg + '</div>' : (monthSvg ? '<div class="in mchart-wrap" style="--d:3">' + monthSvg + '</div>' : ''))
         + '</div>'
         + '<div class="rows m in" style="--d:3">'
@@ -543,16 +685,17 @@ function buildCardsMeta(D) {
       fb: 'radial-gradient(circle at 66% 54%, #2b7fff 0 16%, #34a853 22%, #fbbc04 28%, #ea4335 34%, #f5f8fd 46%, #e4ecfb 68%, #080a0f)',
       html: '<div class="blk ink c3-top">'
         + '<div style="display:flex;align-items:baseline;gap:14px"><span class="n c3-num">' + N(t.totalTokens, 'bigN') + '</span><span class="t in c3-unit">' + esc(bigU(t.totalTokens, true)) + '</span></div>'
-        + '<h2 class="t in c3-sub" style="--d:1">tokens processed.</h2>'
-        + '<p class="p in c3-wp" style="--d:2">Roughly <i>War and Peace</i> <b>' + nf(wp) + ' ' + pl(wp, 'time') + '</b> over.</p>'
+        + '<h2 class="t in c3-sub" style="--d:1">' + (roast ? roast.c3Sub : 'tokens processed.') + '</h2>'
+        + '<p class="p in c3-wp" style="--d:2">' + (roast ? roast.c3Wp : ('Roughly <i>War and Peace</i> <b>' + nf(wp) + ' ' + pl(wp, 'time') + '</b> over.')) + '</p>'
         + '</div>'
         + '<div class="blk c3-bot">'
-        +   '<p class="p in" style="--d:3">' + (t.cacheHitRate >= 50 ? '<b>' + esc(t.cacheHitRate) + '%</b> recalled straight from instant cache — huge codebase context without cold starts.' : 'Fresh context streamed at <b>' + big(tokPerPrompt) + ' tokens</b> per prompt.') + '</p>'
+        +   '<p class="p in" style="--d:3">' + (t.cacheHitRate >= 50 ? ('<b>' + esc(t.cacheHitRate) + '%</b> recalled from instant cache' + (apiEst.cacheSavedUsd > 0 ? ' — saving <b>~$' + nf(apiEst.cacheSavedUsd) + '</b> in cold reads.' : ' — huge context without cold starts.')) : 'Fresh context streamed at <b>' + big(tokPerPrompt) + ' tokens</b> per prompt.') + '</p>'
         +   '<div class="rows m in" style="--d:4">'
         +     '<div><span>Input context</span><b>' + N(t.inputTokens, 'big') + '</b></div>'
         +     '<div><span>Cached reads</span><b>' + N(t.cacheReadTokens, 'big') + '</b></div>'
         +     '<div><span>Generated output</span><b>' + N(t.outputTokens, 'big') + '</b></div>'
         +     '<div><span>Average per session</span><b>' + N(tokPerSession, 'big') + '</b></div>'
+        +     (apiEst.apiUsd > 0 ? '<div><span>Est. API value</span><b>' + N(apiEst.apiUsd, 'usd') + '</b></div>' : '')
         +   '</div>'
         + '</div>'
     },
@@ -576,7 +719,7 @@ function buildCardsMeta(D) {
         +     '<div class="quiz-verdict" id="quiz-verdict"' + (quizVerdictText ? '' : ' hidden') + '>' + esc(quizVerdictText) + '</div>'
         +     '<p class="m in">Peak hour · ' + nf(act.hourlyPrompts[ph] || 0) + ' ' + pl(act.hourlyPrompts[ph] || 0, 'prompt') + '</p>'
         +     '<div class="in c4-num-wrap" style="--d:1"><span class="n" style="display:inline">' + esc(hr(ph).split(' ')[0]) + '</span><span class="t" style="font-size:.36em;margin-left:.2em">' + esc(hr(ph).split(' ')[1]) + '</span></div>'
-        +     '<p class="p in c4-p" style="--d:2"><b>' + esc(owl) + '.</b> ' + esc(OWL[owl]) + '</p>'
+        +     '<p class="p in c4-p" style="--d:2">' + (roast ? roast.c4P : ('<b>' + esc(owl) + '.</b> ' + esc(OWL[owl]))) + '</p>'
         +     '<div class="spec m in" style="--d:3">'
         +       '<span>Longest streak</span><b>' + N(act.longestStreak) + ' ' + pl(act.longestStreak, 'day') + '</b>'
         +       '<span>Busiest weekday</span><b>' + esc(act.peakWeekday) + '</b>'
@@ -590,9 +733,9 @@ function buildCardsMeta(D) {
       fb: 'linear-gradient(145deg, #080a0f 18%, #3b0d19 46%, #ea4335 72%, #ff6b4a 92%)',
       html: '<div class="blk c2-main">'
         + '<div class="c2-left">'
-        +   '<h2 class="t fit in c2-title">' + (hasSwarm ? 'Your agent swarm scaled up.' : 'Every prompt set tools in motion.') + '</h2>'
+        +   '<h2 class="t fit in c2-title">' + (roast ? roast.c5bTitle : (hasSwarm ? 'Your agent swarm scaled up.' : 'Every prompt set tools in motion.')) + '</h2>'
         +   '<div class="n fit in c2-num" style="--d:1">' + N(hasSwarm ? t.subagentSessions : t.totalToolCalls) + '</div>'
-        +   '<p class="p in c2-p" style="--d:2">' + (hasSwarm ? '<b>subagent swarms</b> up to depth <b>' + nf(t.maxNestingDepth) + '</b> — roughly <b>' + nf(toolsPerPrompt) + ' tool actions</b> per prompt.' : '<b>tool calls executed</b> — roughly <b>' + nf(toolsPerPrompt) + ' actions</b> per prompt.') + '</p>'
+        +   '<p class="p in c2-p" style="--d:2">' + (roast ? roast.c5bP : (hasSwarm ? '<b>subagent swarms</b> up to depth <b>' + nf(t.maxNestingDepth) + '</b> — roughly <b>' + nf(toolsPerPrompt) + ' tool actions</b> per prompt.' : '<b>tool calls executed</b> — roughly <b>' + nf(toolsPerPrompt) + ' actions</b> per prompt.')) + '</p>'
         + '</div>'
         + '<div class="rows m in" style="--d:3">'
         +   '<div><span>Total tool calls</span><b>' + N(t.totalToolCalls) + '</b></div>'
@@ -609,13 +752,13 @@ function buildCardsMeta(D) {
       html: '<div class="blk c5-top">'
         + '<p class="m in">' + (topProjPct ? 'Top workspace pulled <b>' + topProjPct + '%</b> of your sessions' : 'Where the year went · by sessions') + '</p>'
         + '<ol class="pl">'
-        + (projs.length ? projs.map((p, k) => '<li class="in" style="--d:' + (k + 1) + '"><span class="m">' + pad(k + 1) + ' · ' + N(p.sessions) + ' ' + pl(p.sessions, 'session') + '</span><span class="t fit pl-' + k + '">' + esc(projLabel(p.name, k)) + '</span></li>').join('') : '<li class="in"><span class="t" style="font-size:56px">Local sessions</span></li>')
+        + (projs.length ? projs.map((p, k) => '<li class="in" style="--d:' + (k + 1) + '"><span class="m">' + pad(k + 1) + ' · ' + N(p.sessions) + ' ' + pl(p.sessions, 'session') + '</span><span class="t fit pl-' + k + '">' + esc(projLabel(p.name, k)) + '</span></li>').join('') : '<li class="in"><span class="t" style="font-size:56px">' + (D.browserImported ? (nf(t.sessions) + ' local sessions') : 'Local sessions') + '</span></li>')
         + '</ol>'
         + '</div>'
         + '<div class="blk c5-bot">'
-        +   '<p class="m in" style="--d:6">Lead instrument</p>'
+        +   '<p class="m in" style="--d:6">' + (roast ? roast.c5Lead : 'Lead instrument') + '</p>'
         +   '<div class="n fit in c5-tool" style="--d:7">' + esc(T0.name) + '</div>'
-        +   '<p class="p in c5-p" style="--d:8">called <b>' + nf(T0.count) + '</b> times — <b>' + toolPct + '%</b> of all tool calls.</p>'
+        +   '<p class="p in c5-p" style="--d:8">' + (roast ? roast.c5P : ('called <b>' + nf(T0.count) + '</b> times — <b>' + toolPct + '%</b> of all tool calls.')) + '</p>'
         +   (T1 ? '<p class="m fit in c5-more" style="--d:9">With ' + tools.slice(1).map(x => '<b>' + esc(x.name) + '</b> ' + nf(x.count)).join(' · ') + '</p>' : '')
         + '</div>'
     },
@@ -625,9 +768,9 @@ function buildCardsMeta(D) {
       fs: 'linear-gradient(180deg, transparent 40%, rgba(8,10,15,.92) 64%)',
       html: buildAuraEmblem(D.aura.id)
         + '<div class="blk c6-main">'
-        +   '<p class="m in" style="--d:1">Your coding aura</p>'
+        +   '<p class="m in" style="--d:1">' + (roast ? 'Your coding aura · roasted' : 'Your coding aura') + '</p>'
         +   '<h2 class="in" style="--d:1;margin-top:20px">' + (archHead ? '<span class="t c6-head">' + esc(archHead) + '</span>' : '') + '<span class="n fit c6-tail">' + esc(archTail) + '</span></h2>'
-        +   '<p class="p in c6-p" style="--d:2">' + esc(D.aura.subtitle) + '</p>'
+        +   '<p class="p in c6-p" style="--d:2">' + esc(roast ? roast.auraSub : D.aura.subtitle) + '</p>'
         +   '<div class="rows m in" style="--d:3">'
         +     '<div><span>Subagent swarms</span><b>' + N(t.subagentSessions) + ' · depth ' + nf(t.maxNestingDepth) + '</b></div>'
         +     '<div><span>Total tool calls</span><b>' + N(t.totalToolCalls) + '</b></div>'
@@ -640,24 +783,27 @@ function buildCardsMeta(D) {
       fb: 'conic-gradient(from 250deg at 40% 20%, #2b7fff, #4fac98, #34a853, #fbbc04, #ea4335, #8b6eff, #080a0f, #2b7fff)',
       fs: 'linear-gradient(180deg, transparent 30%, #080a0f 42%)',
       html: '<div class="blk c7-top">'
-        + '<p class="m in" style="color:var(--ice)">My year in Antigravity</p>'
+        + '<p class="m in" style="color:var(--ice)">' + (roast ? 'My year in Antigravity · roasted' : 'My year in Antigravity') + '</p>'
         + '<div class="n fit in c7-year" style="--d:1">' + N(D.year, 'rawInt') + '</div>'
         + '</div>'
         + '<div class="blk c7-bot">'
         +   '<div class="c7-head">'
         +     '<h2 class="t fit in c7-aura" style="--d:2">' + esc(D.aura.name) + '</h2>'
-        +     '<p class="p in c7-sub" style="--d:2">' + esc(D.aura.subtitle) + '</p>'
+        +     '<p class="p in c7-sub" style="--d:2">' + esc(roast ? roast.auraSub : D.aura.subtitle) + '</p>'
         +   '</div>'
-        +   '<p class="sum-p in" style="--d:3"><b>' + N(t.userPrompts) + '</b> ' + pl(t.userPrompts, 'prompt') + '. <b>' + N(t.totalTokens, 'big') + '</b> tokens. <b>' + N(t.cacheHitRate, 'dec1') + '%</b> cache hit. <b>' + N(act.activeDays) + '</b> active ' + pl(act.activeDays, 'day') + (peakMonth ? '. Peaked in <b>' + esc(peakMonth.month) + '</b>' : '') + ' at <b>' + N(ph, 'hrNum') + ' ' + esc(hr(ph).split(' ')[1]) + '</b>.</p>'
+        +   '<p class="sum-p in" style="--d:3"><b>' + N(t.userPrompts) + '</b> ' + pl(t.userPrompts, 'prompt') + '. <b>' + N(t.totalTokens, 'big') + '</b> tokens' + (apiEst.apiUsd > 0 ? ' (<b>' + N(apiEst.apiUsd, 'usd') + '</b> eq.)' : '') + '. <b>' + N(t.cacheHitRate, 'dec1') + '%</b> cache hit. <b>' + N(act.activeDays) + '</b> active ' + pl(act.activeDays, 'day') + (peakMonth ? '. Peaked in <b>' + esc(peakMonth.month) + '</b>' : '') + ' at <b>' + N(ph, 'hrNum') + ' ' + esc(hr(ph).split(' ')[1]) + '</b>.</p>'
         +   '<div class="cols m in" style="--d:4">'
-        +     '<div><p>Top workspaces</p><ol>' + (projs.length ? projs.map((p, k) => '<li>' + pad(k + 1) + ' ' + esc(projLabel(p.name, k)) + '</li>').join('') : '<li>—</li>') + '</ol></div>'
+        +     '<div><p>Top workspaces</p><ol>' + (projs.length ? projs.map((p, k) => '<li>' + pad(k + 1) + ' ' + esc(projLabel(p.name, k)) + '</li>').join('') : '<li>' + nf(t.sessions) + ' local sessions</li>') + '</ol></div>'
         +     '<dl><dt>Top Tool</dt><dd>' + esc(T0.name) + '</dd><dt>Swarms</dt><dd>' + N(t.subagentSessions) + ' runs</dd><dt>Streak</dt><dd>' + N(act.longestStreak) + ' days</dd></dl>'
         +   '</div>'
-        +   '<div class="theme-bar in" style="--d:4" role="group" aria-label="Summary card palette">'
-        +     '<button class="theme-btn' + (summaryTheme === 0 ? ' on' : '') + '" type="button" data-theme="0"><i style="background:linear-gradient(135deg,#2b7fff,#34a853,#fbbc04,#ea4335)"></i><span>Antigravity</span></button>'
-        +     '<button class="theme-btn' + (summaryTheme === 1 ? ' on' : '') + '" type="button" data-theme="1"><i style="background:#5a7599"></i><span>Obsidian</span></button>'
-        +     '<button class="theme-btn' + (summaryTheme === 2 ? ' on' : '') + '" type="button" data-theme="2"><i style="background:#fbbc04"></i><span>Solar</span></button>'
-        +     '<button class="theme-btn' + (summaryTheme === 3 ? ' on' : '') + '" type="button" data-theme="3"><i style="background:#8b6eff"></i><span>Violet</span></button>'
+        +   '<div class="sum-actions in" style="--d:4">'
+        +     '<div class="theme-bar" role="group" aria-label="Summary card palette">'
+        +       '<button class="theme-btn' + (summaryTheme === 0 ? ' on' : '') + '" type="button" data-theme="0"><i style="background:linear-gradient(135deg,#2b7fff,#34a853,#fbbc04,#ea4335)"></i><span>Antigravity</span></button>'
+        +       '<button class="theme-btn' + (summaryTheme === 1 ? ' on' : '') + '" type="button" data-theme="1"><i style="background:#5a7599"></i><span>Obsidian</span></button>'
+        +       '<button class="theme-btn' + (summaryTheme === 2 ? ' on' : '') + '" type="button" data-theme="2"><i style="background:#fbbc04"></i><span>Solar</span></button>'
+        +       '<button class="theme-btn' + (summaryTheme === 3 ? ' on' : '') + '" type="button" data-theme="3"><i style="background:#8b6eff"></i><span>Violet</span></button>'
+        +     '</div>'
+        +     '<button class="reddit-btn" id="btn-copy-reddit" type="button"><span>Copy for Reddit</span></button>'
         +   '</div>'
         + '</div>'
     }
@@ -849,6 +995,7 @@ void main(){
   o = vec4(clamp(c, 0., 1.), 1.); }\`;
 
 ${buildCanvasExportScript()}
+${mode === 'demo' ? buildBrowserScannerScript() : ''}
 
 // Ambient liquid-silk background shader (same fluid motion as landing page in cool charcoal-slate tones)
 const bgCv = document.getElementById('bg-silk');
@@ -1183,7 +1330,7 @@ function paintDomElementsOnto(x, o, s, card, filterFn = null) {
   for (const root of [document.getElementById('mark'), document.getElementById('site'), card]) {
     if (!root) continue;
     for (const e of root.querySelectorAll('*')) {
-      if (e.closest('svg,.quiz-wrap,.theme-bar') || getComputedStyle(e).display === 'none') continue;
+      if (e.closest('svg,.quiz-wrap,.theme-bar,.sum-actions') || getComputedStyle(e).display === 'none') continue;
       if (filterFn && !filterFn(e, root, 'border')) continue;
       const cs = getComputedStyle(e), r = e.getBoundingClientRect();
       for (const [side, y] of [['Top', Yy(r)], ['Bottom', (r.bottom - o.top) / s - 1]]) {
@@ -1192,7 +1339,7 @@ function paintDomElementsOnto(x, o, s, card, filterFn = null) {
       }
     }
     for (const svg of root.querySelectorAll('svg')) {
-      if (svg.closest('.quiz-wrap,.theme-bar') || getComputedStyle(svg).display === 'none') continue;
+      if (svg.closest('.quiz-wrap,.theme-bar,.sum-actions') || getComputedStyle(svg).display === 'none') continue;
       if (filterFn && !filterFn(svg, root, 'svg')) continue;
       const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = r.width / s / vb.width;
       x.save(); x.translate(X(r), Yy(r)); x.scale(k, k); x.translate(-vb.x, -vb.y);
@@ -1226,7 +1373,7 @@ function paintDomElementsOnto(x, o, s, card, filterFn = null) {
     x.textAlign = 'left'; x.textBaseline = 'alphabetic';
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n; (n = tw.nextNode());) {
-      const p = n.parentElement; if (p.closest('svg,.sr,.quiz-wrap,.theme-bar') || getComputedStyle(p).display === 'none' || p.closest('.dial-wide')) continue;
+      const p = n.parentElement; if (p.closest('svg,.sr,.quiz-wrap,.theme-bar,.sum-actions') || getComputedStyle(p).display === 'none' || p.closest('.dial-wide')) continue;
       if (filterFn && !filterFn(p, root, 'text')) continue;
       const cs = getComputedStyle(p); applyCanvasFont(cs); x.fillStyle = cs.color;
       const asc = x.measureText('H').fontBoundingBoxAscent, t = n.data;
@@ -1323,19 +1470,19 @@ async function captureAnimatedSlideSpecs(targetW = 1080, targetH = 1920) {
     for (const root of [document.getElementById('mark'), document.getElementById('site'), card]) {
       if (!root) continue;
       for (const e of root.querySelectorAll('*')) {
-        if (e.closest('svg,.quiz-wrap,.theme-bar') || getComputedStyle(e).display === 'none') continue;
+        if (e.closest('svg,.quiz-wrap,.theme-bar,.sum-actions') || getComputedStyle(e).display === 'none') continue;
         if (!filterFn(e, root, 'border')) continue;
         const cs = getComputedStyle(e);
         if (parseFloat(cs.borderTopWidth) || parseFloat(cs.borderBottomWidth)) expandRect(e.getBoundingClientRect(), 8);
       }
       for (const svg of root.querySelectorAll('svg')) {
-        if (svg.closest('.quiz-wrap,.theme-bar') || getComputedStyle(svg).display === 'none') continue;
+        if (svg.closest('.quiz-wrap,.theme-bar,.sum-actions') || getComputedStyle(svg).display === 'none') continue;
         if (filterFn(svg, root, 'svg')) expandRect(svg.getBoundingClientRect(), 16);
       }
       const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let n; (n = tw.nextNode());) {
         const p = n.parentElement;
-        if (p.closest('svg,.sr,.quiz-wrap,.theme-bar') || getComputedStyle(p).display === 'none' || p.closest('.dial-wide')) continue;
+        if (p.closest('svg,.sr,.quiz-wrap,.theme-bar,.sum-actions') || getComputedStyle(p).display === 'none' || p.closest('.dial-wide')) continue;
         if (n.data.trim() && filterFn(p, root, 'text')) expandRect(p.getBoundingClientRect(), 34);
       }
     }
@@ -2181,6 +2328,10 @@ document.getElementById('btn-share-card')?.addEventListener('click', async () =>
   document.getElementById('share-dialog')?.close();
   await exportSingleCardPng(true);
 });
+document.getElementById('btn-share-reddit')?.addEventListener('click', async () => {
+  await copyRedditSummary();
+  document.getElementById('share-dialog')?.close();
+});
 document.getElementById('btn-share-slideshow')?.addEventListener('click', () => {
   startStorySlideshowExport();
 });
@@ -2680,6 +2831,10 @@ deck?.addEventListener('click', (e) => {
     const sumCard = tBtn.closest('.card-7');
     if (sumCard) sumCard.style.setProperty('--fb', SUMMARY_FBS[idx] || SUMMARY_FBS[0]);
     playChimeFreq(523.25 + idx * 65);
+    return;
+  }
+  if (e.target.closest('#btn-copy-reddit')) {
+    copyRedditSummary();
   }
 });
 
@@ -2697,6 +2852,142 @@ document.getElementById('btn-redact')?.addEventListener('click', () => {
   renderStory();
   showToast(redactNames ? 'Project names hidden' : 'Project names visible');
 });
+function toggleRoastMode() {
+  roastMode = !roastMode;
+  const br = document.getElementById('btn-roast');
+  if (br) br.setAttribute('aria-pressed', String(roastMode));
+  renderStory();
+  showToast(roastMode ? 'Roast Mode on' : 'Roast Mode off');
+}
+document.getElementById('btn-roast')?.addEventListener('click', toggleRoastMode);
+
+let browserImportedTranscripts = null;
+function initWebImportModal() {
+  if (APP_MODE !== 'demo') return;
+  const dlg = document.getElementById('web-import-dialog');
+  const zone = document.getElementById('web-drop-zone');
+  const pickBtn = document.getElementById('btn-web-pick');
+  const dirInput = document.getElementById('web-dir-input');
+  const statusEl = document.getElementById('web-import-status');
+  const yearPills = document.getElementById('web-year-pills');
+  const pathCode = document.getElementById('web-path-code');
+  const copyPathBtn = document.getElementById('btn-web-copy-path');
+  const openBtn = document.getElementById('btn-web-folder');
+
+  const isWin = /win/i.test(navigator.platform || navigator.userAgent || '');
+  const defaultPath = isWin ? '%USERPROFILE%\\\\.gemini\\\\antigravity' : '~/.gemini/antigravity';
+  if (pathCode) pathCode.textContent = defaultPath;
+  copyPathBtn?.addEventListener('click', async () => {
+    try { await navigator.clipboard?.writeText(defaultPath); } catch {}
+    showToast('Copied folder path — paste it in the picker');
+  });
+
+  const renderYearPills = (stats) => {
+    if (!yearPills) return;
+    if (!browserImportedTranscripts) { yearPills.hidden = true; return; }
+    const yrs = stats.availableYears || [];
+    yearPills.hidden = false;
+    yearPills.innerHTML = yrs.map(y =>
+      '<button type="button" class="web-year-pill' + (stats.year === y ? ' on' : '') + '" data-byear="' + y + '">' + y + '</button>'
+    ).join('')
+    + '<button type="button" class="web-year-pill' + (stats.year === 'all' ? ' on' : '') + '" data-byear="all">All</button>'
+    + '<button type="button" class="web-year-pill" data-byear="demo">Back to demo</button>';
+  };
+
+  yearPills?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-byear]');
+    if (!b) return;
+    const val = b.dataset.byear;
+    if (val === 'demo') {
+      browserImportedTranscripts = null;
+      DATA = SAMPLE_PREVIEW_STATS;
+      openBtn?.classList.remove('has-local');
+      if (openBtn?.querySelector('span')) openBtn.querySelector('span').textContent = 'Your logs';
+      cur = 0;
+      renderStory();
+      renderYearPills(DATA);
+      dlg?.close();
+      showToast('Switched back to sample demo');
+      return;
+    }
+    if (!browserImportedTranscripts) return;
+    const nextStats = aggregateBrowserMetrics(browserImportedTranscripts, val === 'all' ? 'all' : Number(val));
+    DATA = nextStats;
+    cur = 0;
+    renderStory();
+    renderYearPills(DATA);
+    dlg?.close();
+  });
+
+  const ingestEntries = async (entries) => {
+    if (!entries || !entries.length) {
+      if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'No transcript.jsonl files found. Select ~/.gemini/antigravity or its brain folder.'; }
+      return;
+    }
+    if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'Found ' + entries.length + ' sessions — parsing locally (0 bytes uploaded)…'; }
+    const transcripts = await runBrowserTranscriptScan(entries, (done, total) => {
+      if (statusEl) statusEl.textContent = 'Parsed ' + done + ' / ' + total + ' sessions locally…';
+    });
+    const stats = aggregateBrowserMetrics(transcripts);
+    if (!stats.sourceStatus.dataFound) {
+      if (statusEl) statusEl.textContent = 'Scanned ' + entries.length + ' files, but no valid Antigravity events were found.';
+      return;
+    }
+    browserImportedTranscripts = transcripts;
+    DATA = stats;
+    cur = -1;
+    renderStory();
+    renderYearPills(DATA);
+    openBtn?.classList.add('has-local');
+    if (openBtn?.querySelector('span')) openBtn.querySelector('span').textContent = 'Loaded (' + stats.totals.sessions + ')';
+    if (statusEl) statusEl.textContent = 'Loaded ' + nf(stats.totals.sessions) + ' sessions · ' + nf(stats.totals.userPrompts) + ' prompts (100% in-browser)';
+    showToast('Loaded ' + nf(stats.totals.sessions) + ' local sessions!');
+    setTimeout(() => { if (dlg?.open) dlg.close(); }, 350);
+  };
+
+  openBtn?.addEventListener('click', () => {
+    if (DATA) renderYearPills(DATA);
+    if (dlg && !dlg.open) dlg.showModal();
+  });
+  document.getElementById('btn-web-import-close')?.addEventListener('click', () => dlg?.close());
+
+  pickBtn?.addEventListener('click', async () => {
+    if (typeof window.showDirectoryPicker === 'function') {
+      try {
+        const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+        if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'Scanning folder locally…'; }
+        const entries = await collectFromDirectoryHandle(dirHandle);
+        await ingestEntries(entries);
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    dirInput?.click();
+  });
+
+  dirInput?.addEventListener('change', async () => {
+    const files = dirInput.files;
+    if (files && files.length) {
+      const entries = collectFromFileList(files);
+      await ingestEntries(entries);
+      dirInput.value = '';
+    }
+  });
+
+  zone?.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone?.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone?.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    if (e.dataTransfer?.items?.length) {
+      if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'Inspecting dropped folder locally…'; }
+      const entries = await collectFromDropItems(e.dataTransfer.items);
+      await ingestEntries(entries);
+    }
+  });
+}
+initWebImportModal();
 function toggleMobileView() {
   forceMobileView = !forceMobileView;
   fit();
@@ -2739,13 +3030,14 @@ if (window.antigravityWrapped?.onMenuAction) {
 }
 
 addEventListener('keydown', e => {
-  const modalOpen = document.getElementById('qr-dialog')?.open || document.getElementById('img-dialog')?.open || document.getElementById('share-dialog')?.open;
+  const modalOpen = document.getElementById('qr-dialog')?.open || document.getElementById('img-dialog')?.open || document.getElementById('share-dialog')?.open || document.getElementById('web-import-dialog')?.open;
   if (modalOpen) return;
   if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
   else if (e.key === ' ') { e.preventDefault(); setPausedState(!paused); }
   else if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleMobileView(); }
   else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); toggleAmbientSound(); }
+  else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); toggleRoastMode(); }
 });
 
 addEventListener('hashchange', async () => {
@@ -2782,8 +3074,13 @@ document.addEventListener('visibilitychange', () => {
         DATA = hashStats;
         redactNames = Boolean(DATA.redactedProjects);
       }
+      const autoOpenImport = APP_MODE === 'demo' && location.hash === '#import';
       renderStory();
       document.fonts?.ready.then(() => { fitText(true); });
+      if (autoOpenImport) {
+        const importDlg = document.getElementById('web-import-dialog');
+        if (importDlg && !importDlg.open) importDlg.showModal();
+      }
     }
   }
   ensureTick();

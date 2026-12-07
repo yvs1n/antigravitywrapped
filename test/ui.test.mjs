@@ -78,6 +78,19 @@ test('renderWrappedHtml enforces strict zero-network CSP in standalone and deskt
   assert.ok(demo.includes('Google+Sans+Flex'));
   assert.ok(demo.includes('media-src blob:;'));
   assert.ok(demo.includes('id="btn-share-slideshow"'));
+  assert.ok(demo.includes('id="btn-roast"'));
+  assert.ok(demo.includes('id="btn-web-folder"'));
+  assert.ok(demo.includes('id="web-import-dialog"'));
+  assert.ok(demo.includes('id="btn-share-reddit"'));
+  assert.ok(demo.includes('id="btn-copy-reddit"'));
+  assert.ok(desktop.includes('id="btn-roast"'));
+  assert.ok(!desktop.includes('id="btn-web-folder"'));
   assert.ok(desktop.includes('id="btn-story-save"'));
   assert.ok(demo.includes('id="btn-story-dl"'));
+
+  for (const htmlDoc of [standalone, desktop, demo]) {
+    for (const m of htmlDoc.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      assert.doesNotThrow(() => new Function(m[1]), 'Generated inline <script> must be syntactically valid JS');
+    }
+  }
 });
