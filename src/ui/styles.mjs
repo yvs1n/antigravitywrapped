@@ -357,11 +357,6 @@ html.desktop-wide #stage {
   box-shadow: inset 0 0 0 1px oklch(0.68 0.20 30 / 0.55);
   color: #fff;
 }
-#btn-web-folder.has-local {
-  background: oklch(0.54 0.16 155 / 0.28);
-  box-shadow: inset 0 0 0 1px oklch(0.70 0.16 155 / 0.45);
-  color: #fff;
-}
 
 #share span, .share-like span {
   padding-bottom: 2px;
@@ -1346,83 +1341,6 @@ dialog.share-modal .qr-head { padding: 4px 4px 10px; }
   font-size: 11.5px;
   line-height: 1.4;
   color: var(--muted);
-}
-
-/* Zero-install browser log drop modal */
-.web-drop-zone {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
-  padding: 20px 16px;
-  border-radius: 12px;
-  border: 1.5px dashed rgb(255 255 255 / 0.24);
-  background: oklch(0.19 0.02 258 / 0.72);
-  transition: border-color 0.18s, background-color 0.18s;
-}
-.web-drop-zone.drag-over {
-  border-color: oklch(0.72 0.18 250);
-  background: oklch(0.24 0.05 250 / 0.8);
-}
-.web-drop-zone p {
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--muted);
-  max-width: 34ch;
-}
-.web-path-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: oklch(0.12 0.015 255);
-  border: 1px solid rgb(255 255 255 / 0.12);
-}
-.web-path-row code {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--cyan);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.web-path-copy {
-  flex: none;
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  background: rgb(255 255 255 / 0.08);
-  color: var(--ice);
-  font-family: var(--font-ui);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-.web-path-copy:hover { background: rgb(255 255 255 / 0.14); }
-.web-year-pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 10px;
-}
-.web-year-pill {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  background: rgb(255 255 255 / 0.06);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  cursor: pointer;
-}
-.web-year-pill.on {
-  background: oklch(0.56 0.18 255 / 0.34);
-  border-color: oklch(0.72 0.18 255 / 0.65);
-  color: #fff;
 }
 
 /* Ambient dark liquid-silk backdrop behind setup, loading, and portrait stage */

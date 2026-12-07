@@ -79,8 +79,8 @@ test('renderWrappedHtml enforces strict zero-network CSP in standalone and deskt
   assert.ok(demo.includes('media-src blob:;'));
   assert.ok(demo.includes('id="btn-share-slideshow"'));
   assert.ok(demo.includes('id="btn-roast"'));
-  assert.ok(demo.includes('id="btn-web-folder"'));
-  assert.ok(demo.includes('id="web-import-dialog"'));
+  assert.ok(!demo.includes('id="btn-web-folder"'));
+  assert.ok(!demo.includes('id="web-import-dialog"'));
   assert.ok(demo.includes('id="btn-share-reddit"'));
   assert.ok(demo.includes('id="btn-copy-reddit"'));
   assert.ok(desktop.includes('id="btn-roast"'));

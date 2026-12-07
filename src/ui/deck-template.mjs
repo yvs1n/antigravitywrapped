@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import { buildBrowserScannerScript } from './browser-scanner.mjs';
 import { buildCanvasExportScript } from './canvas-renderer.mjs';
 import { buildDeckStyles } from './styles.mjs';
 
@@ -145,7 +144,6 @@ ${mode === 'demo' ? '<a class="back-pill" href="./index.html" aria-label="Back t
   <span class="dock-sep" aria-hidden="true"></span>
   <button id="btn-sound" class="dock-icon-btn" type="button" title="Toggle ambient soundtrack (A)" aria-label="Toggle ambient soundtrack" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.2L4.6 6H2.2v4h2.4L8 12.8V3.2z"/><path d="M11.2 5.6l3.2 4.8M14.4 5.6l-3.2 4.8"/></svg></button>
   <button id="btn-roast" class="share-like" type="button" title="Toggle brutal Roast Mode (R)" aria-pressed="false"><span>Roast</span></button>
-  ${mode === 'demo' ? '<button id="btn-web-folder" class="share-like" type="button" title="Load your own ~/.gemini/antigravity logs locally in browser"><span>Your logs</span></button>' : ''}
   <button id="btn-redact" class="share-like" type="button" title="Hide real project folder names (Ctrl/Cmd + H)" aria-pressed="false"><span>Hide names</span></button>
   <button id="btn-view" class="share-like desktop-only-toggle" type="button" title="Toggle 9:16 mobile story view (M)" aria-pressed="false"><span>Mobile view</span></button>
   ${mode === 'desktop' ? `<button id="btn-folder" class="share-like" type="button" title="Choose a different Antigravity data folder"><span>Folder</span></button>
@@ -235,31 +233,6 @@ ${mode === 'desktop' ? `
   </div>
 </dialog>
 `}
-
-${mode === 'demo' ? `
-<dialog id="web-import-dialog" class="share-modal" aria-labelledby="web-import-title">
-  <div class="qr-head">
-    <h2 id="web-import-title">Load your logs locally</h2>
-    <button id="btn-web-import-close" class="share-like" type="button"><span>Close</span></button>
-  </div>
-  <div class="web-drop-zone" id="web-drop-zone">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6m0-6-2.5 2.5M12 11l2.5 2.5"/></svg>
-    <b>Drop your <code>antigravity</code> folder here</b>
-    <p>Reads only <code>transcript.jsonl</code> timestamps, token counts &amp; tool names in your browser tab — <b>0 bytes leave your device</b>.</p>
-    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:4px">
-      <button id="btn-web-pick" class="img-save-link" type="button">Choose ~/.gemini/antigravity</button>
-    </div>
-    <input id="web-dir-input" type="file" webkitdirectory directory multiple hidden>
-  </div>
-  <div class="web-path-row">
-    <code id="web-path-code">~/.gemini/antigravity</code>
-    <button id="btn-web-copy-path" class="web-path-copy" type="button">Copy path</button>
-  </div>
-  <p class="story-hint" id="web-import-hint">Tip: paste the path into the picker (on macOS press <code>Cmd+Shift+.</code> to show <code>.gemini</code>).</p>
-  <p class="story-status" id="web-import-status" style="margin-top:10px" hidden></p>
-  <div class="web-year-pills" id="web-year-pills" hidden></div>
-</dialog>
-` : ''}
 
 <script>${getMp4MuxerScript()}</script>
 <script>
@@ -752,7 +725,7 @@ function buildCardsMeta(D) {
       html: '<div class="blk c5-top">'
         + '<p class="m in">' + (topProjPct ? 'Top workspace pulled <b>' + topProjPct + '%</b> of your sessions' : 'Where the year went · by sessions') + '</p>'
         + '<ol class="pl">'
-        + (projs.length ? projs.map((p, k) => '<li class="in" style="--d:' + (k + 1) + '"><span class="m">' + pad(k + 1) + ' · ' + N(p.sessions) + ' ' + pl(p.sessions, 'session') + '</span><span class="t fit pl-' + k + '">' + esc(projLabel(p.name, k)) + '</span></li>').join('') : '<li class="in"><span class="t" style="font-size:56px">' + (D.browserImported ? (nf(t.sessions) + ' local sessions') : 'Local sessions') + '</span></li>')
+        + (projs.length ? projs.map((p, k) => '<li class="in" style="--d:' + (k + 1) + '"><span class="m">' + pad(k + 1) + ' · ' + N(p.sessions) + ' ' + pl(p.sessions, 'session') + '</span><span class="t fit pl-' + k + '">' + esc(projLabel(p.name, k)) + '</span></li>').join('') : '<li class="in"><span class="t" style="font-size:56px">Local sessions</span></li>')
         + '</ol>'
         + '</div>'
         + '<div class="blk c5-bot">'
@@ -995,7 +968,6 @@ void main(){
   o = vec4(clamp(c, 0., 1.), 1.); }\`;
 
 ${buildCanvasExportScript()}
-${mode === 'demo' ? buildBrowserScannerScript() : ''}
 
 // Ambient liquid-silk background shader (same fluid motion as landing page in cool charcoal-slate tones)
 const bgCv = document.getElementById('bg-silk');
@@ -2860,134 +2832,6 @@ function toggleRoastMode() {
   showToast(roastMode ? 'Roast Mode on' : 'Roast Mode off');
 }
 document.getElementById('btn-roast')?.addEventListener('click', toggleRoastMode);
-
-let browserImportedTranscripts = null;
-function initWebImportModal() {
-  if (APP_MODE !== 'demo') return;
-  const dlg = document.getElementById('web-import-dialog');
-  const zone = document.getElementById('web-drop-zone');
-  const pickBtn = document.getElementById('btn-web-pick');
-  const dirInput = document.getElementById('web-dir-input');
-  const statusEl = document.getElementById('web-import-status');
-  const yearPills = document.getElementById('web-year-pills');
-  const pathCode = document.getElementById('web-path-code');
-  const copyPathBtn = document.getElementById('btn-web-copy-path');
-  const openBtn = document.getElementById('btn-web-folder');
-
-  const isWin = /win/i.test(navigator.platform || navigator.userAgent || '');
-  const defaultPath = isWin ? '%USERPROFILE%\\\\.gemini\\\\antigravity' : '~/.gemini/antigravity';
-  if (pathCode) pathCode.textContent = defaultPath;
-  copyPathBtn?.addEventListener('click', async () => {
-    try { await navigator.clipboard?.writeText(defaultPath); } catch {}
-    showToast('Copied folder path — paste it in the picker');
-  });
-
-  const renderYearPills = (stats) => {
-    if (!yearPills) return;
-    if (!browserImportedTranscripts) { yearPills.hidden = true; return; }
-    const yrs = stats.availableYears || [];
-    yearPills.hidden = false;
-    yearPills.innerHTML = yrs.map(y =>
-      '<button type="button" class="web-year-pill' + (stats.year === y ? ' on' : '') + '" data-byear="' + y + '">' + y + '</button>'
-    ).join('')
-    + '<button type="button" class="web-year-pill' + (stats.year === 'all' ? ' on' : '') + '" data-byear="all">All</button>'
-    + '<button type="button" class="web-year-pill" data-byear="demo">Back to demo</button>';
-  };
-
-  yearPills?.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-byear]');
-    if (!b) return;
-    const val = b.dataset.byear;
-    if (val === 'demo') {
-      browserImportedTranscripts = null;
-      DATA = SAMPLE_PREVIEW_STATS;
-      openBtn?.classList.remove('has-local');
-      if (openBtn?.querySelector('span')) openBtn.querySelector('span').textContent = 'Your logs';
-      cur = 0;
-      renderStory();
-      renderYearPills(DATA);
-      dlg?.close();
-      showToast('Switched back to sample demo');
-      return;
-    }
-    if (!browserImportedTranscripts) return;
-    const nextStats = aggregateBrowserMetrics(browserImportedTranscripts, val === 'all' ? 'all' : Number(val));
-    DATA = nextStats;
-    cur = 0;
-    renderStory();
-    renderYearPills(DATA);
-    dlg?.close();
-  });
-
-  const ingestEntries = async (entries) => {
-    if (!entries || !entries.length) {
-      if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'No transcript.jsonl files found. Select ~/.gemini/antigravity or its brain folder.'; }
-      return;
-    }
-    if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'Found ' + entries.length + ' sessions — parsing locally (0 bytes uploaded)…'; }
-    const transcripts = await runBrowserTranscriptScan(entries, (done, total) => {
-      if (statusEl) statusEl.textContent = 'Parsed ' + done + ' / ' + total + ' sessions locally…';
-    });
-    const stats = aggregateBrowserMetrics(transcripts);
-    if (!stats.sourceStatus.dataFound) {
-      if (statusEl) statusEl.textContent = 'Scanned ' + entries.length + ' files, but no valid Antigravity events were found.';
-      return;
-    }
-    browserImportedTranscripts = transcripts;
-    DATA = stats;
-    cur = -1;
-    renderStory();
-    renderYearPills(DATA);
-    openBtn?.classList.add('has-local');
-    if (openBtn?.querySelector('span')) openBtn.querySelector('span').textContent = 'Loaded (' + stats.totals.sessions + ')';
-    if (statusEl) statusEl.textContent = 'Loaded ' + nf(stats.totals.sessions) + ' sessions · ' + nf(stats.totals.userPrompts) + ' prompts (100% in-browser)';
-    showToast('Loaded ' + nf(stats.totals.sessions) + ' local sessions!');
-    setTimeout(() => { if (dlg?.open) dlg.close(); }, 350);
-  };
-
-  openBtn?.addEventListener('click', () => {
-    if (DATA) renderYearPills(DATA);
-    if (dlg && !dlg.open) dlg.showModal();
-  });
-  document.getElementById('btn-web-import-close')?.addEventListener('click', () => dlg?.close());
-
-  pickBtn?.addEventListener('click', async () => {
-    if (typeof window.showDirectoryPicker === 'function') {
-      try {
-        const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
-        if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'Scanning folder locally…'; }
-        const entries = await collectFromDirectoryHandle(dirHandle);
-        await ingestEntries(entries);
-        return;
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      }
-    }
-    dirInput?.click();
-  });
-
-  dirInput?.addEventListener('change', async () => {
-    const files = dirInput.files;
-    if (files && files.length) {
-      const entries = collectFromFileList(files);
-      await ingestEntries(entries);
-      dirInput.value = '';
-    }
-  });
-
-  zone?.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag-over'); });
-  zone?.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
-  zone?.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    zone.classList.remove('drag-over');
-    if (e.dataTransfer?.items?.length) {
-      if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'Inspecting dropped folder locally…'; }
-      const entries = await collectFromDropItems(e.dataTransfer.items);
-      await ingestEntries(entries);
-    }
-  });
-}
-initWebImportModal();
 function toggleMobileView() {
   forceMobileView = !forceMobileView;
   fit();
@@ -3030,7 +2874,7 @@ if (window.antigravityWrapped?.onMenuAction) {
 }
 
 addEventListener('keydown', e => {
-  const modalOpen = document.getElementById('qr-dialog')?.open || document.getElementById('img-dialog')?.open || document.getElementById('share-dialog')?.open || document.getElementById('web-import-dialog')?.open;
+  const modalOpen = document.getElementById('qr-dialog')?.open || document.getElementById('img-dialog')?.open || document.getElementById('share-dialog')?.open;
   if (modalOpen) return;
   if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
@@ -3074,13 +2918,8 @@ document.addEventListener('visibilitychange', () => {
         DATA = hashStats;
         redactNames = Boolean(DATA.redactedProjects);
       }
-      const autoOpenImport = APP_MODE === 'demo' && location.hash === '#import';
       renderStory();
       document.fonts?.ready.then(() => { fitText(true); });
-      if (autoOpenImport) {
-        const importDlg = document.getElementById('web-import-dialog');
-        if (importDlg && !importDlg.open) importDlg.showModal();
-      }
     }
   }
   ensureTick();

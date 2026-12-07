@@ -334,11 +334,6 @@ html.desktop-wide #stage {
   box-shadow: inset 0 0 0 1px oklch(0.68 0.20 30 / 0.55);
   color: #fff;
 }
-#btn-web-folder.has-local {
-  background: oklch(0.54 0.16 155 / 0.28);
-  box-shadow: inset 0 0 0 1px oklch(0.70 0.16 155 / 0.45);
-  color: #fff;
-}
 
 #share span, .share-like span {
   padding-bottom: 2px;
@@ -1325,83 +1320,6 @@ dialog.share-modal .qr-head { padding: 4px 4px 10px; }
   color: var(--muted);
 }
 
-/* Zero-install browser log drop modal */
-.web-drop-zone {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
-  padding: 20px 16px;
-  border-radius: 12px;
-  border: 1.5px dashed rgb(255 255 255 / 0.24);
-  background: oklch(0.19 0.02 258 / 0.72);
-  transition: border-color 0.18s, background-color 0.18s;
-}
-.web-drop-zone.drag-over {
-  border-color: oklch(0.72 0.18 250);
-  background: oklch(0.24 0.05 250 / 0.8);
-}
-.web-drop-zone p {
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--muted);
-  max-width: 34ch;
-}
-.web-path-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: oklch(0.12 0.015 255);
-  border: 1px solid rgb(255 255 255 / 0.12);
-}
-.web-path-row code {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--cyan);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.web-path-copy {
-  flex: none;
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  background: rgb(255 255 255 / 0.08);
-  color: var(--ice);
-  font-family: var(--font-ui);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-.web-path-copy:hover { background: rgb(255 255 255 / 0.14); }
-.web-year-pills {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 10px;
-}
-.web-year-pill {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  background: rgb(255 255 255 / 0.06);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  cursor: pointer;
-}
-.web-year-pill.on {
-  background: oklch(0.56 0.18 255 / 0.34);
-  border-color: oklch(0.72 0.18 255 / 0.65);
-  color: #fff;
-}
-
 /* Ambient dark liquid-silk backdrop behind setup, loading, and portrait stage */
 #bg-silk {
   position: fixed;
@@ -1647,7 +1565,6 @@ html.desktop-wide:has(#stage:not([hidden])) #bg-silk {
   <span class="dock-sep" aria-hidden="true"></span>
   <button id="btn-sound" class="dock-icon-btn" type="button" title="Toggle ambient soundtrack (A)" aria-label="Toggle ambient soundtrack" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.2L4.6 6H2.2v4h2.4L8 12.8V3.2z"/><path d="M11.2 5.6l3.2 4.8M14.4 5.6l-3.2 4.8"/></svg></button>
   <button id="btn-roast" class="share-like" type="button" title="Toggle brutal Roast Mode (R)" aria-pressed="false"><span>Roast</span></button>
-  
   <button id="btn-redact" class="share-like" type="button" title="Hide real project folder names (Ctrl/Cmd + H)" aria-pressed="false"><span>Hide names</span></button>
   <button id="btn-view" class="share-like desktop-only-toggle" type="button" title="Toggle 9:16 mobile story view (M)" aria-pressed="false"><span>Mobile view</span></button>
   <button id="btn-folder" class="share-like" type="button" title="Choose a different Antigravity data folder"><span>Folder</span></button>
@@ -1720,8 +1637,6 @@ html.desktop-wide:has(#stage:not([hidden])) #bg-silk {
     <button id="btn-qr-refresh" class="share-like" type="button"><span>Generate new QR</span></button>
   </div>
 </dialog>
-
-
 
 
 <script>"use strict";
@@ -4119,7 +4034,7 @@ function buildCardsMeta(D) {
       html: '<div class="blk c5-top">'
         + '<p class="m in">' + (topProjPct ? 'Top workspace pulled <b>' + topProjPct + '%</b> of your sessions' : 'Where the year went · by sessions') + '</p>'
         + '<ol class="pl">'
-        + (projs.length ? projs.map((p, k) => '<li class="in" style="--d:' + (k + 1) + '"><span class="m">' + pad(k + 1) + ' · ' + N(p.sessions) + ' ' + pl(p.sessions, 'session') + '</span><span class="t fit pl-' + k + '">' + esc(projLabel(p.name, k)) + '</span></li>').join('') : '<li class="in"><span class="t" style="font-size:56px">' + (D.browserImported ? (nf(t.sessions) + ' local sessions') : 'Local sessions') + '</span></li>')
+        + (projs.length ? projs.map((p, k) => '<li class="in" style="--d:' + (k + 1) + '"><span class="m">' + pad(k + 1) + ' · ' + N(p.sessions) + ' ' + pl(p.sessions, 'session') + '</span><span class="t fit pl-' + k + '">' + esc(projLabel(p.name, k)) + '</span></li>').join('') : '<li class="in"><span class="t" style="font-size:56px">Local sessions</span></li>')
         + '</ol>'
         + '</div>'
         + '<div class="blk c5-bot">'
@@ -4687,7 +4602,6 @@ function drawWrappedCardToCanvas(stats, cardIndex, redactEnabled) {
 
   return canvas;
 }
-
 
 
 // Ambient liquid-silk background shader (same fluid motion as landing page in cool charcoal-slate tones)
@@ -6553,134 +6467,6 @@ function toggleRoastMode() {
   showToast(roastMode ? 'Roast Mode on' : 'Roast Mode off');
 }
 document.getElementById('btn-roast')?.addEventListener('click', toggleRoastMode);
-
-let browserImportedTranscripts = null;
-function initWebImportModal() {
-  if (APP_MODE !== 'demo') return;
-  const dlg = document.getElementById('web-import-dialog');
-  const zone = document.getElementById('web-drop-zone');
-  const pickBtn = document.getElementById('btn-web-pick');
-  const dirInput = document.getElementById('web-dir-input');
-  const statusEl = document.getElementById('web-import-status');
-  const yearPills = document.getElementById('web-year-pills');
-  const pathCode = document.getElementById('web-path-code');
-  const copyPathBtn = document.getElementById('btn-web-copy-path');
-  const openBtn = document.getElementById('btn-web-folder');
-
-  const isWin = /win/i.test(navigator.platform || navigator.userAgent || '');
-  const defaultPath = isWin ? '%USERPROFILE%\\.gemini\\antigravity' : '~/.gemini/antigravity';
-  if (pathCode) pathCode.textContent = defaultPath;
-  copyPathBtn?.addEventListener('click', async () => {
-    try { await navigator.clipboard?.writeText(defaultPath); } catch {}
-    showToast('Copied folder path — paste it in the picker');
-  });
-
-  const renderYearPills = (stats) => {
-    if (!yearPills) return;
-    if (!browserImportedTranscripts) { yearPills.hidden = true; return; }
-    const yrs = stats.availableYears || [];
-    yearPills.hidden = false;
-    yearPills.innerHTML = yrs.map(y =>
-      '<button type="button" class="web-year-pill' + (stats.year === y ? ' on' : '') + '" data-byear="' + y + '">' + y + '</button>'
-    ).join('')
-    + '<button type="button" class="web-year-pill' + (stats.year === 'all' ? ' on' : '') + '" data-byear="all">All</button>'
-    + '<button type="button" class="web-year-pill" data-byear="demo">Back to demo</button>';
-  };
-
-  yearPills?.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-byear]');
-    if (!b) return;
-    const val = b.dataset.byear;
-    if (val === 'demo') {
-      browserImportedTranscripts = null;
-      DATA = SAMPLE_PREVIEW_STATS;
-      openBtn?.classList.remove('has-local');
-      if (openBtn?.querySelector('span')) openBtn.querySelector('span').textContent = 'Your logs';
-      cur = 0;
-      renderStory();
-      renderYearPills(DATA);
-      dlg?.close();
-      showToast('Switched back to sample demo');
-      return;
-    }
-    if (!browserImportedTranscripts) return;
-    const nextStats = aggregateBrowserMetrics(browserImportedTranscripts, val === 'all' ? 'all' : Number(val));
-    DATA = nextStats;
-    cur = 0;
-    renderStory();
-    renderYearPills(DATA);
-    dlg?.close();
-  });
-
-  const ingestEntries = async (entries) => {
-    if (!entries || !entries.length) {
-      if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'No transcript.jsonl files found. Select ~/.gemini/antigravity or its brain folder.'; }
-      return;
-    }
-    if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'Found ' + entries.length + ' sessions — parsing locally (0 bytes uploaded)…'; }
-    const transcripts = await runBrowserTranscriptScan(entries, (done, total) => {
-      if (statusEl) statusEl.textContent = 'Parsed ' + done + ' / ' + total + ' sessions locally…';
-    });
-    const stats = aggregateBrowserMetrics(transcripts);
-    if (!stats.sourceStatus.dataFound) {
-      if (statusEl) statusEl.textContent = 'Scanned ' + entries.length + ' files, but no valid Antigravity events were found.';
-      return;
-    }
-    browserImportedTranscripts = transcripts;
-    DATA = stats;
-    cur = -1;
-    renderStory();
-    renderYearPills(DATA);
-    openBtn?.classList.add('has-local');
-    if (openBtn?.querySelector('span')) openBtn.querySelector('span').textContent = 'Loaded (' + stats.totals.sessions + ')';
-    if (statusEl) statusEl.textContent = 'Loaded ' + nf(stats.totals.sessions) + ' sessions · ' + nf(stats.totals.userPrompts) + ' prompts (100% in-browser)';
-    showToast('Loaded ' + nf(stats.totals.sessions) + ' local sessions!');
-    setTimeout(() => { if (dlg?.open) dlg.close(); }, 350);
-  };
-
-  openBtn?.addEventListener('click', () => {
-    if (DATA) renderYearPills(DATA);
-    if (dlg && !dlg.open) dlg.showModal();
-  });
-  document.getElementById('btn-web-import-close')?.addEventListener('click', () => dlg?.close());
-
-  pickBtn?.addEventListener('click', async () => {
-    if (typeof window.showDirectoryPicker === 'function') {
-      try {
-        const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
-        if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'Scanning folder locally…'; }
-        const entries = await collectFromDirectoryHandle(dirHandle);
-        await ingestEntries(entries);
-        return;
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      }
-    }
-    dirInput?.click();
-  });
-
-  dirInput?.addEventListener('change', async () => {
-    const files = dirInput.files;
-    if (files && files.length) {
-      const entries = collectFromFileList(files);
-      await ingestEntries(entries);
-      dirInput.value = '';
-    }
-  });
-
-  zone?.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag-over'); });
-  zone?.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
-  zone?.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    zone.classList.remove('drag-over');
-    if (e.dataTransfer?.items?.length) {
-      if (statusEl) { statusEl.hidden = false; statusEl.textContent = 'Inspecting dropped folder locally…'; }
-      const entries = await collectFromDropItems(e.dataTransfer.items);
-      await ingestEntries(entries);
-    }
-  });
-}
-initWebImportModal();
 function toggleMobileView() {
   forceMobileView = !forceMobileView;
   fit();
@@ -6723,7 +6509,7 @@ if (window.antigravityWrapped?.onMenuAction) {
 }
 
 addEventListener('keydown', e => {
-  const modalOpen = document.getElementById('qr-dialog')?.open || document.getElementById('img-dialog')?.open || document.getElementById('share-dialog')?.open || document.getElementById('web-import-dialog')?.open;
+  const modalOpen = document.getElementById('qr-dialog')?.open || document.getElementById('img-dialog')?.open || document.getElementById('share-dialog')?.open;
   if (modalOpen) return;
   if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
@@ -6767,13 +6553,8 @@ document.addEventListener('visibilitychange', () => {
         DATA = hashStats;
         redactNames = Boolean(DATA.redactedProjects);
       }
-      const autoOpenImport = APP_MODE === 'demo' && location.hash === '#import';
       renderStory();
       document.fonts?.ready.then(() => { fitText(true); });
-      if (autoOpenImport) {
-        const importDlg = document.getElementById('web-import-dialog');
-        if (importDlg && !importDlg.open) importDlg.showModal();
-      }
     }
   }
   ensureTick();
